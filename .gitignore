@@ -1,0 +1,13 @@
+# Build output
+/control/target/
+/control/crates/webview-host/target/
+
+# Local Control UI snapshot (copy from an OpenClaw install: dist/control-ui)
+webui/dist/
+
+# Packages / release artifacts
+/release/
+*.zip
+
+# Local tooling state
+/.openclaw/
