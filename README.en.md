@@ -76,9 +76,12 @@ control/
 webui/overlay/evolution.js    OCE overlay injected into the Control UI
 scripts/package-w7.sh         packaging: client zip + data-pack zip + update manifest oce-release.json
 scripts/smoke-w7.sh           offscreen regression suite (8 checks)
+.githooks/pre-commit          local hook: blocks memory/, .openclaw/, archives and other private/local artifacts from the public repo
 ```
 
 `webui/dist` (the stock Control UI snapshot) is not tracked — place it locally as described below.
+
+After cloning, enable the hook: `git config core.hooksPath .githooks` (blocks `memory/`, `.openclaw/`, `webui/dist/`, `release/`, `*.zip`, etc.).
 
 ## Build
 

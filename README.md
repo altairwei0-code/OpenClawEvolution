@@ -76,9 +76,12 @@ control/
 webui/overlay/evolution.js    注入到 Control UI 的 OCE overlay
 scripts/package-w7.sh         打包：客户端 zip + 数据包 zip + 更新清单 oce-release.json
 scripts/smoke-w7.sh           离屏回归（8 项）
+.githooks/pre-commit          本地钩子：阻止 memory/、.openclaw/、压缩包等私有/本地产物入公开仓
 ```
 
 `webui/dist`（stock Control UI 快照）不入库，需要本地放置，见下。
+
+克隆后启用仓库钩子：`git config core.hooksPath .githooks`（`memory/`、`.openclaw/`、`webui/dist/`、`release/`、`*.zip` 等会被拦下）。
 
 ## 构建
 

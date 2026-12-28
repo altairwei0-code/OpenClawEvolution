@@ -1,0 +1,14 @@
+#!/bin/sh
+# OCE pre-commit: keep private/local files out of the public repository.
+set -u
+
+blocked=$(git diff --cached --name-only --diff-filter=ACMRD | grep -E '^(memory/|\.openclaw/|webui/dist/|release/)|\.(zip|tar\.gz)$' || true)
+
+if [ -n "$blocked" ]; then
+	printf '%s\n' "pre-commit: blocked private/local paths from this public repository:" >&2
+	printf '%s\n' "$blocked" | sed 's/^/  /' >&2
+	printf '%s\n' "If this is intentional, bypass with: git commit --no-verify" >&2
+	exit 1
+fi
+
+exit 0
