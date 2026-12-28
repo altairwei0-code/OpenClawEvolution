@@ -3766,6 +3766,8 @@
     statusAt: 0,
     authAt: 0,
     opencodeAt: 0,
+    statusUpdatedAt: 0,
+    balanceAt: 0,
     fetchedAt: 0,
     dayKey: "",
     renderQueued: false
@@ -3792,10 +3794,6 @@
   }
   function usageCacheObject() {
     var now = Date.now();
-    if ((usageState.daily || []).length) usageState.usageAt = now;
-    if ((usageState.providers || []).length) usageState.statusAt = now;
-    if ((usageState.accounts || []).length) usageState.authAt = now;
-    if (usageState.opencode) usageState.opencodeAt = now;
     usageState.cachedAt = now;
     return {
       v: 2,
@@ -4176,6 +4174,7 @@
     if (!data.ok) {
       usageState.opencode = null;
       usageState.opencodeError = String(data.error || tr("set.quota.opencode.err.generic"));
+      writeUsageCache();
       renderUsageCard();
       syncQuotaSection();
       return;
@@ -4194,13 +4193,14 @@
       try {
         var j = typeof data.body === "string" ? JSON.parse(data.body) : data.body;
         var open = parseOpencodeUsage(j);
-        if (open) { usageState.opencode = open; usageState.opencodeError = ""; writeUsageCache(); }
+        if (open) { usageState.opencode = open; usageState.opencodeError = ""; usageState.opencodeAt = Date.now(); writeUsageCache(); }
         else { usageState.opencode = null; usageState.opencodeError = tr("set.quota.opencode.err.fields"); }
       } catch (e) {
         usageState.opencode = null;
         usageState.opencodeError = tr("set.quota.opencode.err.json");
       }
     }
+    if (!usageState.opencode) writeUsageCache();
     renderUsageCard();
     syncQuotaSection();
   }
@@ -5159,6 +5159,54 @@
     else setTimeout(run, 16);
   }
 
+  // Gateway `usage.status` is stale-while-revalidate: the first call after the
+  // 60s cache TTL returns the old summary immediately and refreshes in the
+  // background. Re-poll once the refresh should have landed, otherwise the
+  // Balance column stays one change behind (wrong balance + slow to show it).
+  function fetchStatusUsage(recheck) {
+    return ocRpc("usage.status", {}, 25000).then(function (res) {
+      var tm = usageState.timing = usageState.timing || {};
+      tm.statusAt = Math.round(performance.now());
+      usageState.handshakeRetries = 0;
+      usageState.providers = parseUsageProviders(res);
+      usageState.statusAt = Date.now();
+      usageState.balanceAt = usageState.statusAt;
+      usageState.statusUpdatedAt = Number(res && res.updatedAt) || 0;
+      writeUsageCache();
+      usageRenderSoon();
+      var tries = Number(recheck) || 0;
+      if (usageState.statusUpdatedAt && Date.now() - usageState.statusUpdatedAt > 15000 && tries < 2) {
+        setTimeout(function () {
+          fetchStatusUsage(tries + 1).catch(function () {});
+        }, 1400);
+      }
+    }).catch(function (e) {
+      if (usageHandshakeRetry(e)) return;
+      if (!usageState.error) usageState.error = tr("uc.err.quota") + (e && e.message ? e.message : String(e));
+      usageRenderSoon();
+    });
+  }
+
+  // Balance-only refresh: quota rows refresh on their own cadence and never
+  // wait for the heavy 1y Trace scan.
+  function loadBalanceData() {
+    usageState.balanceAt = Date.now();
+    loadOpencodeUsage();
+    var p2 = fetchStatusUsage(0);
+    var p3 = ocRpc("models.authStatus", {}, 20000).then(function (res) {
+      var tm = usageState.timing = usageState.timing || {};
+      tm.accountsAt = Math.round(performance.now());
+      usageState.accounts = parseAuthAccounts(res);
+      if (usageState.mockAccounts) usageState.accounts = parseAuthAccounts(mockAuthStatus());
+      usageState.authAt = Date.now();
+      writeUsageCache();
+      usageRenderSoon();
+    }).catch(function () {
+      usageState.accounts = usageState.mockAccounts ? parseAuthAccounts(mockAuthStatus()) : [];
+    });
+    return Promise.all([p2, p3]);
+  }
+
   function loadUsageData() {
     if (usageState.loading) return;
     if (!ocActiveSocket()) {
@@ -5174,7 +5222,9 @@
     if (!tm.boot) tm.boot = Math.round(performance.now());
     tm.socketAt = Math.round(performance.now());
     renderUsageCard();
-    loadOpencodeUsage();
+    // Kick the Balance probes before the Trace scan so the cheap quota rows
+    // land first.
+    var pb = loadBalanceData();
     // Each source renders + persists on its own: the Balance rows must never
     // wait for the slower 1y usage scan, and a usage refresh must not wait for
     // the Balance probe either.
@@ -5197,6 +5247,7 @@
       var t = 0;
       for (var i = 0; i < d.length; i++) t += d[i].tokens || 0;
       usageState.total = t;
+      usageState.usageAt = Date.now();
       writeUsageCache();
       usageRenderSoon();
     }).catch(function (e) {
@@ -5204,27 +5255,7 @@
       if (!usageState.error) usageState.error = tr("uc.err.usage") + (e && e.message ? e.message : String(e));
       usageRenderSoon();
     });
-    var p2 = ocRpc("usage.status", {}, 25000).then(function (res) {
-      tm.statusAt = Math.round(performance.now());
-      usageState.handshakeRetries = 0;
-      usageState.providers = parseUsageProviders(res);
-      writeUsageCache();
-      usageRenderSoon();
-    }).catch(function (e) {
-      if (usageHandshakeRetry(e)) return;
-      if (!usageState.error) usageState.error = tr("uc.err.quota") + (e && e.message ? e.message : String(e));
-      usageRenderSoon();
-    });
-    var p3 = ocRpc("models.authStatus", {}, 20000).then(function (res) {
-      tm.accountsAt = Math.round(performance.now());
-      usageState.accounts = parseAuthAccounts(res);
-      if (usageState.mockAccounts) usageState.accounts = parseAuthAccounts(mockAuthStatus());
-      writeUsageCache();
-      usageRenderSoon();
-    }).catch(function () {
-      usageState.accounts = usageState.mockAccounts ? parseAuthAccounts(mockAuthStatus()) : [];
-    });
-    Promise.all([p1, p2, p3]).then(function () {
+    Promise.all([p1, pb]).then(function () {
       tm.doneAt = Math.round(performance.now());
       usageState.loading = false;
       usageState.loadedAt = Date.now();
@@ -5371,10 +5402,20 @@
     window.__ocUsageDayWatch = true;
     usageState.dayKey = usageDayKeyNow();
     setInterval(usageDayRollTick, 30000);
+    // Balance rows refresh on their own 60s cadence (matching the gateway's
+    // provider-usage cache TTL) while the card is on screen; the Trace scan
+    // stays on its own schedule.
+    setInterval(function () {
+      if (document.hidden || !document.getElementById("oc-usage-card")) return;
+      if (Date.now() - (usageState.balanceAt || 0) < 50000) return;
+      if (!ocActiveSocket()) return;
+      loadBalanceData();
+    }, 10000);
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState !== "visible") return;
       usageDayRollTick();
       if (USAGE_CARD && Date.now() - (usageState.loadedAt || 0) > 60000) startUsagePrefetch(true);
+      else if (USAGE_CARD && document.getElementById("oc-usage-card") && Date.now() - (usageState.balanceAt || 0) > 15000) loadBalanceData();
     });
   }
   function syncOcAnimationPause() {
