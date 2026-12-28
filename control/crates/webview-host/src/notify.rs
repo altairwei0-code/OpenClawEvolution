@@ -555,11 +555,16 @@ pub fn ensure_start_menu_shortcut() -> Result<String> {
     Ok(path.to_string_lossy().to_string())
 }
 
-/// Set the process AppUserModelID and install the matching Start Menu shortcut.
-pub fn ensure_app_identity() -> (String, Option<String>) {
+/// Set the process AppUserModelID and (optionally) install the matching Start Menu shortcut.
+/// Offscreen/test runs pass `install_shortcut = false` so they never hijack the
+/// user's real Start Menu shortcut to a temporary test exe.
+pub fn ensure_app_identity(install_shortcut: bool) -> (String, Option<String>) {
     let aumid_value = app_aumid();
     let aumid_w = wide(&aumid_value);
     let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(PCWSTR(aumid_w.as_ptr())) };
+    if !install_shortcut {
+        return (app_aumid(), None);
+    }
     match ensure_start_menu_shortcut() {
         Ok(path) => (app_aumid(), Some(path)),
         Err(err) => (

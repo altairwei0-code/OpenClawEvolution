@@ -2307,7 +2307,7 @@ mod windows_host {
         let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
         // WinRT for WinRT toasts on this UI thread.
         let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
-        let (notify_aumid, notify_shortcut) = notify::ensure_app_identity();
+        let (notify_aumid, notify_shortcut) = notify::ensure_app_identity(!cli.offscreen);
 
         let webui_root = find_webui_root(cli.webui_root.as_deref())
             .ok_or_else(|| anyhow!(
