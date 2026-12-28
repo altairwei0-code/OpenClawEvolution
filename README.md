@@ -1,5 +1,7 @@
 # OpenClaw Evolution（OCE）桌面客户端
 
+[![CI](https://github.com/altairwei0-code/OpenClawEvolution/actions/workflows/ci.yml/badge.svg)](https://github.com/altairwei0-code/OpenClawEvolution/actions/workflows/ci.yml)
+
 简体中文 | [English](README.en.md)
 
 OpenClaw 的 Windows 桌面客户端：Rust + WebView2 宿主承载一份本地 Control UI 快照，并在其上注入 OCE overlay（像素桌宠、用量卡、主题、托盘、应用内更新等）。
@@ -76,8 +78,12 @@ control/
 webui/overlay/evolution.js    注入到 Control UI 的 OCE overlay
 scripts/package-w7.sh         打包：客户端 zip + 数据包 zip + 更新清单 oce-release.json
 scripts/smoke-w7.sh           离屏回归（8 项）
+scripts/check-anchors.mjs     锚点表静态校验（锚点名/必需项/表外直接选择器）
+.github/workflows/ci.yml      CI：语法检查 + 单元测试 + 拉 npm Control UI 快照打包并验签
 .githooks/pre-commit          本地钩子：阻止 memory/、.openclaw/、压缩包等私有/本地产物入公开仓
 ```
+
+overlay 只通过 `evolution.js` 里的 `OC_ANCHORS` 表读取上游 Control UI 的 DOM；新增上游选择器必须加入该表（`node scripts/check-anchors.mjs` 会拦下直接写的选择器）。
 
 `webui/dist`（stock Control UI 快照）不入库，需要本地放置，见下。
 
@@ -104,6 +110,8 @@ OCE_PACKAGE_OUT=/tmp/oce-release bash scripts/package-w7.sh
 ```
 
 4. 回归（Windows 离屏）：`bash scripts/smoke-w7.sh`
+
+CI（`.github/workflows/ci.yml`）在每次 push/PR 时运行：`node --check`、`check-anchors.mjs`、`cargo test`，并从 npm 拉 `openclaw@2026.12.21` 的 `dist/control-ui` 快照完成编译、自检、打包与 manifest 验签；smoke 需要本机网关，仍在本机跑。
 
 ## 配置
 

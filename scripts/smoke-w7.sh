@@ -66,6 +66,14 @@ def need(cond, msg):
     if not cond:
         fails.append(msg)
 
+def need_anchors(pg, label):
+    an = pg.get('anchors')
+    if not isinstance(an, dict):
+        fails.append(label + ': anchors summary missing')
+        return
+    if an.get('ok') is not True:
+        fails.append(label + ': anchors missing=' + str(an.get('missing')))
+
 n = load('new')
 if n:
     pg = n.get('page') or {}
@@ -74,6 +82,7 @@ if n:
     need(px.get('host') == 'new', 'new: host=' + str(px.get('host')))
     need(all((px.get('mounted') or {}).values()), 'new: mounted=' + str(px.get('mounted')))
     need((px.get('z') or {}).get('fisher') == '2147482000', 'new: fisher z=' + str((px.get('z') or {}).get('fisher')))
+    need_anchors(pg, 'new')
 
 m = load('menu')
 if m:
@@ -81,6 +90,7 @@ if m:
     mc = pg.get('pixelMenuCheck') or {}
     need(m.get('errors') == [], 'menu: errors=' + str(m.get('errors')))
     need(mc.get('ok') is True, 'menu: pixelMenuCheck=' + str(mc))
+    need_anchors(pg, 'menu')
 
 s = load('settings')
 if s:
@@ -98,6 +108,7 @@ if s:
     need((tc.get('restored') or {}).get('tank') is True and tc.get('storedAfter') == tc.get('baseline'), 'settings: toggle restore=' + str(tc))
     rc2 = sc.get('pixelResetCheck') or {}
     need(rc2.get('button') is True and rc2.get('stored') is None and (rc2.get('prefs') or {}).get('cook') is True, 'settings: reset=' + str(rc2))
+    need_anchors(pg, 'settings')
 
 c = load('chat')
 if c:
@@ -111,6 +122,7 @@ if c:
     need((px.get('z') or {}).get('tank') == '8', 'chat: tank z=' + str((px.get('z') or {}).get('tank')))
     need(bool(fr) and bool(hr) and fr.get('top', 0) + fr.get('h', 0) == hr.get('top', 0) + 15,
          'chat: fisher bottom=' + str(fr.get('top', 0) + fr.get('h', 0)) + ' hostTop=' + str(hr.get('top')))
+    need_anchors(pg, 'chat')
 
 p = load('palmoff')
 if p:
@@ -118,6 +130,7 @@ if p:
     px = pg.get('pixel') or {}
     need((px.get('defaults') or {}).get('palm') is False, 'palmoff: defaults.palm=' + str((px.get('defaults') or {}).get('palm')))
     need((px.get('mounted') or {}).get('palm') is False, 'palmoff: mounted.palm=' + str((px.get('mounted') or {}).get('palm')))
+    need_anchors(pg, 'palmoff')
 
 su = load('setup')
 if su:
@@ -133,6 +146,7 @@ if t:
     need(t.get('errors') == [], 'track: errors=' + str(t.get('errors')))
     need(pc.get('ok') is True, 'track: pixelTrackCheck=' + str(pc))
     need(pc.get('scaleShrunk') is True, 'track: scaleShrunk=' + str(pc))
+    need_anchors(pg, 'track')
 
 dp = load('dpi150')
 if dp:
@@ -145,11 +159,12 @@ if dp:
     need(dp.get('errors') == [], 'dpi150: errors=' + str(dp.get('errors')))
     need(dpr == 1.5, 'dpi150: dpr=' + str(dpr))
     need(0.065 <= ratio <= 0.095, 'dpi150: fisher/host width ratio=' + str(round(ratio, 3)) + ' scale=' + str((pg.get('fisher') or {}).get('scale')))
+    need_anchors(pg, 'dpi150')
 
 if fails:
     print('SMOKE FAIL (' + str(len(fails)) + ')')
     for f in fails:
         print('  - ' + f)
     sys.exit(1)
-print('SMOKE PASS (8/8): new, menu, settings, chat-always, palm-off, setup, track, dpi150')
+print('SMOKE PASS (8/8): new, menu, settings, chat-always, palm-off, setup, track, dpi150 (+anchors)')
 PY

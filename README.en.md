@@ -1,5 +1,7 @@
 # OpenClaw Evolution (OCE) Desktop Client
 
+[![CI](https://github.com/altairwei0-code/OpenClawEvolution/actions/workflows/ci.yml/badge.svg)](https://github.com/altairwei0-code/OpenClawEvolution/actions/workflows/ci.yml)
+
 [简体中文](README.md) | English
 
 A Windows desktop client for OpenClaw: a Rust + WebView2 host that serves a local Control UI snapshot and injects the OCE overlay on top of it (pixel companions, usage card, themes, tray, in-app updates, and more).
@@ -76,8 +78,12 @@ control/
 webui/overlay/evolution.js    OCE overlay injected into the Control UI
 scripts/package-w7.sh         packaging: client zip + data-pack zip + update manifest oce-release.json
 scripts/smoke-w7.sh           offscreen regression suite (8 checks)
+scripts/check-anchors.mjs     anchor-table static check (names / required / direct selectors)
+.github/workflows/ci.yml      CI: syntax + unit tests + npm Control UI snapshot package + manifest verify
 .githooks/pre-commit          local hook: blocks memory/, .openclaw/, archives and other private/local artifacts from the public repo
 ```
+
+The overlay reads the upstream Control UI DOM only through the `OC_ANCHORS` table in `evolution.js`; new upstream selectors must be added there (`node scripts/check-anchors.mjs` rejects direct selectors outside the table).
 
 `webui/dist` (the stock Control UI snapshot) is not tracked — place it locally as described below.
 
@@ -104,6 +110,8 @@ OCE_PACKAGE_OUT=/tmp/oce-release bash scripts/package-w7.sh
 ```
 
 4. Regression (offscreen on Windows): `bash scripts/smoke-w7.sh`
+
+CI (`.github/workflows/ci.yml`) runs on every push/PR: `node --check`, `check-anchors.mjs`, `cargo test`, then fetches `dist/control-ui` from npm `openclaw@2026.12.21` to build, selftest, package and verify the signed manifest. The smoke suite needs a local gateway and stays manual.
 
 ## Configuration
 

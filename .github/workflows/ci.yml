@@ -1,0 +1,132 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Must match DATA_VERSION in control/crates/webview-host/src/support.rs.
+  OCE_OPENCLAW_VERSION: "2026.12.21"
+
+jobs:
+  test:
+    name: Unit tests + static checks (windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: control
+
+      - name: JS syntax + anchor table consistency
+        shell: bash
+        run: |
+          node --check webui/overlay/evolution.js
+          node scripts/check-anchors.mjs
+
+      - name: Rust unit tests
+        shell: bash
+        run: cargo test --manifest-path control/Cargo.toml --locked
+
+  package:
+    name: Package + signed manifest + selftest (windows)
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: control
+
+      - name: Fetch stock Control UI snapshot from npm
+        shell: bash
+        run: |
+          npm pack "openclaw@${OCE_OPENCLAW_VERSION}" --pack-destination "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/oce-snapshot"
+          tar -xzf "$RUNNER_TEMP/openclaw-${OCE_OPENCLAW_VERSION}.tgz" -C "$RUNNER_TEMP/oce-snapshot"
+          rm -rf webui/dist
+          cp -a "$RUNNER_TEMP/oce-snapshot/package/dist/control-ui" webui/dist
+          test -f webui/dist/index.html
+
+      - name: Build host
+        shell: bash
+        run: cargo build --release --manifest-path control/Cargo.toml --locked -p webview-host
+
+      - name: Host selftest (with snapshot + config)
+        shell: pwsh
+        run: |
+          $cfg = Join-Path $env:RUNNER_TEMP 'oce-ci-config.json'
+          '{"url":"http://127.0.0.1:18789/"}' | Set-Content -Encoding utf8 $cfg
+          $exe = 'control\target\release\openclaw-webview-host.exe'
+          $argsList = @('--selftest', '--config', $cfg, '--webui-root', (Join-Path $PWD 'webui\dist'))
+          & $exe @argsList
+          if ($LASTEXITCODE -ne 0) { throw "host selftest failed (exit $LASTEXITCODE)" }
+
+      - name: Package with a throwaway CI signing key
+        shell: bash
+        run: |
+          openssl genpkey -algorithm ed25519 -out "$RUNNER_TEMP/oce-ci-key.pem"
+          OCE_SIGNING_KEY="$(cygpath -w "$RUNNER_TEMP/oce-ci-key.pem")" \
+          OCE_SKIP_BUILD=1 \
+          OCE_EXE_BUILT=control/target/release/openclaw-webview-host.exe \
+          OCE_PACKAGE_OUT=release-ci \
+          OCE_RELEASE_TAG=ci \
+          bash scripts/package-w7.sh
+
+      - name: Verify signed manifest with the built exe
+        shell: pwsh
+        run: |
+          $exe = 'control\target\release\openclaw-webview-host.exe'
+          & $exe --verify-manifest (Join-Path $PWD 'release-ci\oce-release.json')
+          if ($LASTEXITCODE -ne 0) { throw "manifest signature verification failed" }
+          Get-ChildItem release-ci | Select-Object Name, Length | Format-Table -AutoSize
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oce-win64-ci
+          path: |
+            release-ci/OpenClawEvolution-win64.zip
+            release-ci/OpenClawEvolution-data.zip
+            release-ci/oce-release.json
+          retention-days: 7

@@ -58,6 +58,129 @@
   };
   state.windowChromeInfo = function () { return chromeSnapshot(); };
 
+  // ===== DOM anchors for the upstream Control UI =====
+  // Upstream class names change when the Control UI snapshot is upgraded.
+  // Every selector the overlay needs from OpenClaw's own DOM lives here, in
+  // priority order (first match wins), so a UI change is reported by
+  // anchorSelfCheck() instead of silently breaking decorations/settings.
+  // <oc-anchors:start>
+  var OC_ANCHORS = {
+    appRoot: ["openclaw-app"],
+    routerOutlet: ["openclaw-router-outlet"],
+    routerOutletMain: ["#control-ui-main openclaw-router-outlet", "openclaw-router-outlet"],
+    newScroll: [".new-session-page__scroll"],
+    newDraft: [".new-session-page__draft"],
+    newComposer: [".new-session-page__composer", ".new-session-page__draft"],
+    welcome: [".agent-chat__welcome"],
+    composerShell: [".agent-chat__composer-shell"],
+    composerInput: [".agent-chat__input"],
+    chatRoot: [".chat[data-chat-session-key]"],
+    chatTitle: [".chat-pane__session-title-text"],
+    chatRailTick: [".chat-position-rail__tick"],
+    chatRowAssistant: [".chat-group.assistant[data-chat-row-key]"],
+    chatRowAny: [".chat-group"],
+    chatStreaming: [".chat-group--working, [data-chat-streaming=\"true\"]"],
+    agentRunStreaming: ["[data-chat-row-key^=\"agent-run:\"][data-chat-streaming=\"true\"]"],
+    chatBubbleText: [".chat-bubble .chat-text"],
+    settingsSidebar: ["aside.settings-sidebar"],
+    settingsNav: ["nav.settings-sidebar__nav"],
+    settingsNavItem: [".settings-sidebar__item"],
+    settingsNavLink: ["a.settings-sidebar__item[href]"],
+    settingsNavAppearance: ["a.settings-sidebar__item[href=\"/settings/appearance\"]"],
+    settingsNavNative: ["a.settings-sidebar__item, button.settings-sidebar__back, a[data-oc-evolution-native-link]"],
+    settingsGroup: [".settings-sidebar__group"],
+    settingsGroupLabel: [".settings-sidebar__group-label"],
+    sidebarCard: ["openclaw-sidebar-agent-card", ".sidebar-agent-card"],
+    sidebarCardMain: [".sidebar-agent-card__main"],
+    sidebarCardName: [".sidebar-agent-card__name-text"],
+    sidebarNameText: [".sidebar-agent-card__name-text .hover-marquee__text", ".sidebar-agent-card__name-text"],
+    sidebarActive: [".sidebar-recent-session--active[data-session-key]", ".sidebar-recent-session--active"],
+    sidebarActiveText: [".sidebar-recent-session--active .hover-marquee__text", ".sidebar-recent-session--active"],
+    sidebarSessionKey: ["[data-session-key^='agent:']"],
+    sidebarIdentity: [".sidebar-identity-card__name"],
+    sidebarIdentityText: [".sidebar-identity-card__name .hover-marquee__text", ".sidebar-identity-card__name"],
+    avatar: ["img.identity-avatar__image"],
+    avatarAgent: [".identity-avatar--agent"],
+    avatarFallback: [".identity-avatar__fallback svg"]
+  };
+  // Anchors that must resolve on each route (reported by anchorSelfCheck()).
+  var OC_ANCHOR_REQUIRED = {
+    "new": ["appRoot", "newScroll", "newDraft", "welcome"],
+    chat: ["appRoot", "chatRoot", "composerShell"],
+    settings: ["appRoot", "settingsSidebar", "settingsNav"]
+  };
+  // <oc-anchors:end>
+  var anchorState = { missed: [], fallbackUsed: {} };
+
+  function anchorAll(name, root) {
+    var list = OC_ANCHORS[name];
+    if (!list) { recordAnchorMiss(name); return []; }
+    var scope = root || document;
+    for (var i = 0; i < list.length; i++) {
+      var found = null;
+      try { found = scope.querySelectorAll(list[i]); } catch (e) { found = null; }
+      if (found && found.length) {
+        if (i > 0) anchorState.fallbackUsed[name] = list[i];
+        return Array.prototype.slice.call(found);
+      }
+    }
+    recordAnchorMiss(name);
+    return [];
+  }
+
+  function anchorEl(name, root) {
+    return anchorAll(name, root)[0] || null;
+  }
+
+  function anchorClosest(el, name) {
+    var list = OC_ANCHORS[name];
+    if (!el || !list) return null;
+    for (var i = 0; i < list.length; i++) {
+      try {
+        var hit = el.closest(list[i]);
+        if (hit) {
+          if (i > 0) anchorState.fallbackUsed[name] = list[i];
+          return hit;
+        }
+      } catch (e) {}
+    }
+    recordAnchorMiss(name);
+    return null;
+  }
+
+  function recordAnchorMiss(name) {
+    if (anchorState.missed.indexOf(name) < 0) anchorState.missed.push(name);
+  }
+
+  function anchorSelfCheck() {
+    var forced = HOST_OFFSCREEN;
+    try { if (location.search.indexOf("ocAnchorCheck=1") >= 0) forced = true; } catch (e) {}
+    if (!forced) return null;
+    var path = location.pathname || "";
+    var route = path === "/new" || path.indexOf("/new/") === 0 ? "new"
+      : path.indexOf("/chat/") === 0 ? "chat"
+      : path.indexOf("/settings") === 0 ? "settings" : "other";
+    var required = OC_ANCHOR_REQUIRED[route] || [];
+    var missing = [], found = {};
+    for (var i = 0; i < required.length; i++) {
+      var hit = !!anchorEl(required[i]);
+      found[required[i]] = hit;
+      if (!hit) missing.push(required[i]);
+    }
+    var fallback = {};
+    for (var k in anchorState.fallbackUsed) {
+      if (Object.prototype.hasOwnProperty.call(anchorState.fallbackUsed, k)) fallback[k] = anchorState.fallbackUsed[k];
+    }
+    return {
+      ok: missing.length === 0,
+      route: route,
+      required: required,
+      found: found,
+      missing: missing,
+      fallbackUsed: fallback
+    };
+  }
+
   function root() {
     return document.documentElement;
   }
@@ -266,7 +389,7 @@
   function audioResetRail() {
     stopAudioRailObserver();
     try {
-      var ticks = document.querySelectorAll(".chat-position-rail__tick");
+      var ticks = anchorAll("chatRailTick");
       for (var i = 0; i < ticks.length; i++) ticks[i].style.removeProperty("--oc-audio-gain");
     } catch (e) {}
     try { root().removeAttribute("data-oc-audio"); } catch (e2) {}
@@ -285,7 +408,7 @@
     audioRail.low = low;
     audioRail.lastAt = nowMs;
     if (audioMotionReduced()) { audioResetRail(); return; }
-    var ticks = document.querySelectorAll(".chat-position-rail__tick");
+    var ticks = anchorAll("chatRailTick");
     audioRail.ticks = ticks.length;
     if (!ticks.length) return;
     if (level < 0.004 && low < 0.004) {
@@ -320,7 +443,7 @@
     audioRail.applied += 1;
   }
   function audioSnapshot() {
-    var ticks = document.querySelectorAll(".chat-position-rail__tick");
+    var ticks = anchorAll("chatRailTick");
     var scaled = 0, maxW = 0, minW = 0;
     for (var i = 0; i < ticks.length; i++) {
       var tk = ticks[i];
@@ -569,7 +692,7 @@
   }
 
   function sendSelftest() {
-    var app = document.querySelector("openclaw-app");
+    var app = anchorEl("appRoot");
     post({
       type: "selftest",
       revision: REVISION,
@@ -603,6 +726,7 @@
       pixel: pixelSnapshot(),
       pixelMenuCheck: state.pixelMenuCheck || null,
       pixelTrackCheck: state.pixelTrackCheck || null,
+      anchors: anchorSelfCheck(),
       perfProbe: state.perfProbe || null,
       navTiming: (function () {
         try {
@@ -1130,8 +1254,7 @@
       }
     } catch (e) {}
     try {
-      var row = document.querySelector(".sidebar-recent-session--active[data-session-key]") ||
-        document.querySelector("[data-session-key^='agent:']");
+      var row = anchorEl("sidebarActive") || anchorEl("sidebarSessionKey");
       var key = row ? row.getAttribute("data-session-key") : "";
       var m = /^agent:([^:]+):/.exec(key || "");
       if (m) return m[1];
@@ -1216,7 +1339,7 @@
     if (id) reportAgentId(id);
     if (!card) return false;
     var name = currentAgentName() || "";
-    var img = card.querySelector("img.identity-avatar__image");
+    var img = anchorEl("avatar", card);
     if (img && img.complete && img.naturalWidth > 0) {
       var url = drawAvatarPng(img, img.naturalWidth, img.naturalHeight, 96);
       if (url) { writeLastAgent(name, url, id); return true; }
@@ -1253,7 +1376,7 @@
     var main = document.getElementById("control-ui-main");
     if (!main) return false;
     var rect = main.getBoundingClientRect();
-    return rect.height > 200 && (main.childElementCount > 0 || !!main.querySelector(".chat-group"));
+    return rect.height > 200 && (main.childElementCount > 0 || !!anchorEl("chatRowAny", main));
   }
 
   function beginSplashFade(root) {
@@ -1351,7 +1474,7 @@
           nameEl.textContent = liveName;
           splashState.name = liveName;
         }
-        var img = agentCard.querySelector("img.identity-avatar__image");
+        var img = anchorEl("avatar", agentCard);
         if (img && img.complete && img.naturalWidth > 0) {
           var url = drawAvatarPng(img, img.naturalWidth, img.naturalHeight, 96);
           if (url) {
@@ -1653,23 +1776,22 @@
   }
 
   function findAgentCard() {
-    return document.querySelector("openclaw-sidebar-agent-card") ||
-      document.querySelector(".sidebar-agent-card");
+    return anchorEl("sidebarCard");
   }
 
   function agentIconSignature(card) {
     if (!card) return "";
-    var main = card.querySelector(".sidebar-agent-card__main");
+    var main = anchorEl("sidebarCardMain", card);
     var label = main ? (main.getAttribute("aria-label") || "") : "";
     if (!label) {
-      var nameEl = card.querySelector(".sidebar-agent-card__name-text");
+      var nameEl = anchorEl("sidebarCardName", card);
       if (nameEl) label = nameEl.textContent || "";
     }
-    var img = card.querySelector("img.identity-avatar__image");
+    var img = anchorEl("avatar", card);
     var src = img ? (img.getAttribute("src") || "") : "";
-    var stateEl = card.querySelector(".identity-avatar--agent");
+    var stateEl = anchorEl("avatarAgent", card);
     var avatarState = stateEl ? (stateEl.getAttribute("data-avatar-state") || "") : "";
-    var fallback = card.querySelector(".identity-avatar__fallback svg");
+    var fallback = anchorEl("avatarFallback", card);
     var fbKey = "";
     if (fallback) {
       var xml = fallback.outerHTML;
@@ -1693,8 +1815,8 @@
 
   function sendAgentIcon(card) {
     if (!card) return;
-    var img = card.querySelector("img.identity-avatar__image");
-    var main = card.querySelector(".sidebar-agent-card__main");
+    var img = anchorEl("avatar", card);
+    var main = anchorEl("sidebarCardMain", card);
     var label = main ? (main.getAttribute("aria-label") || "") : "";
     function finish(sourceEl, sw, sh, sourceKind) {
       var sizes = [16, 24, 32, 48, 64, 128, 256];
@@ -1732,7 +1854,7 @@
       img.addEventListener("error", retry, { once: true });
       return;
     }
-    var svg = card.querySelector(".identity-avatar__fallback svg");
+    var svg = anchorEl("avatarFallback", card);
     if (svg) {
       var xml = new XMLSerializer().serializeToString(svg);
       var image = new Image();
@@ -2176,24 +2298,23 @@
   }
 
   function currentChatSessionKey() {
-    var el = document.querySelector(".chat[data-chat-session-key]");
+    var el = anchorEl("chatRoot");
     return el ? (el.getAttribute("data-chat-session-key") || "") : "";
   }
 
   function currentSessionTitle() {
-    var t = document.querySelector(".chat-pane__session-title-text");
+    var t = anchorEl("chatTitle");
     if (t && collapseText(t.textContent)) return collapseText(t.textContent);
-    var active = document.querySelector(".sidebar-recent-session--active .hover-marquee__text");
+    var active = anchorEl("sidebarActiveText");
     if (active && collapseText(active.textContent)) return collapseText(active.textContent);
     return "";
   }
 
   function currentAgentName() {
-    var nameEl = document.querySelector(".sidebar-agent-card__name-text .hover-marquee__text") ||
-      document.querySelector(".sidebar-agent-card__name-text");
+    var nameEl = anchorEl("sidebarNameText");
     var label = nameEl ? collapseText(nameEl.textContent) : "";
     if (!label) {
-      var main = document.querySelector(".sidebar-agent-card__main");
+      var main = anchorEl("sidebarCardMain");
       label = main ? collapseText(main.getAttribute("aria-label")) : "";
     }
     // The card aria-label is like "简 (Jane) · 切换智能体"; keep only the name.
@@ -2203,7 +2324,7 @@
 
   function assistantExcerpt(row) {
     if (!row) return "";
-    var nodes = row.querySelectorAll(".chat-bubble .chat-text");
+    var nodes = anchorAll("chatBubbleText", row);
     for (var i = nodes.length - 1; i >= 0; i--) {
       var text = collapseText(nodes[i].innerText || nodes[i].textContent);
       if (text) return text;
@@ -2212,11 +2333,11 @@
   }
 
   function notifyIsWorking() {
-    return !!document.querySelector('.chat-group--working, [data-chat-streaming="true"]');
+    return !!anchorEl("chatStreaming");
   }
 
   function notifyLatestAssistantRow() {
-    var rows = document.querySelectorAll('.chat-group.assistant[data-chat-row-key]');
+    var rows = anchorAll("chatRowAssistant");
     return rows.length ? rows[rows.length - 1] : null;
   }
 
@@ -2273,7 +2394,7 @@
 
   function checkNotifyRuns(force) {
     notifyState.timer = null;
-    var streaming = document.querySelectorAll('[data-chat-row-key^="agent-run:"][data-chat-streaming="true"]');
+    var streaming = anchorAll("agentRunStreaming");
     for (var i = 0; i < streaming.length; i++) {
       var k = streaming[i].getAttribute("data-chat-row-key");
       if (k) notifyState.armedKeys[k] = true;
@@ -2283,7 +2404,7 @@
       notifyState.lastWorkingSeen = working;
       notifyDebug("working", {
         w: working ? 1 : 0, was: notifyState.wasWorking ? 1 : 0,
-        chat: !!document.querySelector(".chat[data-chat-session-key]"),
+        chat: !!anchorEl("chatRoot"),
         vis: document.visibilityState, hf: document.hasFocus(), hostFocused: state.windowFocused
       });
     }
@@ -2294,7 +2415,7 @@
     if (!notifyState.wasWorking) return;
     notifyState.wasWorking = false;
     // Only treat as completion when the chat view is actually mounted.
-    if (!document.querySelector(".chat[data-chat-session-key]")) {
+    if (!anchorEl("chatRoot")) {
       notifyDebug("abort-nochat");
       return;
     }
@@ -2409,7 +2530,7 @@
       // Fallback pulse: DOM mutations can arrive faster than the 220 ms
       // debounce during streaming, which would starve the working-state arm.
       notifyState.pulseTimer = setInterval(function () {
-        if (!document.querySelector(".chat[data-chat-session-key]")) return;
+        if (!anchorEl("chatRoot")) return;
         if (!notifyState.wasWorking && !notifyIsWorking()) return;
         checkNotifyRuns(false);
       }, 1200);
@@ -2460,7 +2581,7 @@
       probe.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;";
       probe.innerHTML = '<div class="chat-group assistant chat-group--working" data-chat-row-key="agent-run:probe" data-chat-streaming="true"><div class="chat-group-messages"><div class="chat-bubble"><div class="chat-text">' + usageEsc(tr("notify.selftest.sample")) + '</div></div></div></div>';
       document.body.appendChild(probe);
-      var row = probe.querySelector(".chat-group.assistant");
+      var row = anchorEl("chatRowAssistant", probe);
       try {
         var saved = {
           wasWorking: notifyState.wasWorking,
@@ -2472,7 +2593,7 @@
         notifyState.armedKeys = {};
         notifyState.notifiedKeys = {};
         // Force the detector to look at the probe row.
-        var latest = document.querySelectorAll('.chat-group.assistant[data-chat-row-key]');
+        var latest = anchorAll("chatRowAssistant");
         var original = notifyLatestAssistantRow;
         notifyLatestAssistantRow = function () { return row; };
         checkNotifyRuns(true);
@@ -3212,7 +3333,7 @@
     } catch (e) {}
     try {
       var page = document.getElementById("oc-evolution-page");
-      if (page && document.querySelector("aside.settings-sidebar")) {
+      if (page && anchorEl("settingsSidebar")) {
         unmountEvolutionPage();
         evolutionState.active = isEvolutionPath();
         if (evolutionState.active) mountEvolutionPage();
@@ -3319,9 +3440,9 @@
   }
 
   function updateEvolutionNavActive(active) {
-    var nav = document.querySelector("nav.settings-sidebar__nav");
+    var nav = anchorEl("settingsNav");
     if (!nav) return;
-    var items = nav.querySelectorAll(".settings-sidebar__item");
+    var items = anchorAll("settingsNavItem", nav);
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
       var isOurs = item.hasAttribute("data-oc-evolution-nav");
@@ -3344,7 +3465,7 @@
   }
 
   function injectEvolutionNav() {
-    var nav = document.querySelector("nav.settings-sidebar__nav");
+    var nav = anchorEl("settingsNav");
     if (!nav) return;
     if (nav.querySelector("[data-oc-evolution-nav]")) return;
     var link = document.createElement("a");
@@ -3355,12 +3476,12 @@
       '<span class="settings-sidebar__item-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 6.9H21l-5.3 3.9 2 6.7L12 16.5 6.3 20.5l2-6.7L3 9.9h6.6z"></path></svg></span>' +
       '<span class="settings-sidebar__item-label">OpenClawEvolution</span>';
     // Put it under the existing 偏好设置 group (not a new top-level group).
-    var groups = nav.querySelectorAll(".settings-sidebar__group");
+    var groups = anchorAll("settingsGroup", nav);
     var target = null;
     // Prefer the group that owns Appearance (language-agnostic); fall back to
     // the localized group label for older shells without the href.
     for (var i = 0; i < groups.length; i++) {
-      var links = groups[i].querySelectorAll('a.settings-sidebar__item[href]');
+      var links = anchorAll("settingsNavLink", groups[i]);
       for (var k = 0; k < links.length; k++) {
         var href = links[k].getAttribute("href") || "";
         if (href === "/settings/appearance" || href.indexOf("/settings/appearance/") === 0) {
@@ -3372,7 +3493,7 @@
     }
     if (!target) {
       for (var j = 0; j < groups.length; j++) {
-        var label = groups[j].querySelector(".settings-sidebar__group-label");
+        var label = anchorEl("settingsGroupLabel", groups[j]);
         var txt = label ? String(label.textContent || "").trim().toLowerCase() : "";
         if (txt === "偏好设置" || txt === "preferences") { target = groups[j]; break; }
       }
@@ -3390,12 +3511,12 @@
   function mountEvolutionPage() {
     var main = settingsMain();
     if (!main) return false;
-    if (!document.querySelector("aside.settings-sidebar")) return false;
+    if (!anchorEl("settingsSidebar")) return false;
     var page = document.getElementById("oc-evolution-page");
     if (!page) page = buildEvolutionPage();
     if (page.parentNode !== main) main.appendChild(page);
     page.style.display = "";
-    var outlet = main.querySelector("openclaw-router-outlet");
+    var outlet = anchorEl("routerOutlet", main);
     if (outlet) outlet.style.display = "none";
     document.documentElement.setAttribute("data-oc-evolution-page", "1");
     syncWindowLayoutSetting();
@@ -3420,7 +3541,7 @@
     var page = document.getElementById("oc-evolution-page");
     if (page) page.remove();
     var main = settingsMain();
-    var outlet = main ? main.querySelector("openclaw-router-outlet") : document.querySelector("openclaw-router-outlet");
+    var outlet = main ? anchorEl("routerOutlet", main) : anchorEl("routerOutlet");
     if (outlet) outlet.style.display = "";
     document.documentElement.removeAttribute("data-oc-evolution-page");
     updateEvolutionNavActive(false);
@@ -3433,7 +3554,7 @@
       injectEvolutionNav();
       var pathActive = isEvolutionPath();
       if (pathActive) {
-        if (!document.querySelector("aside.settings-sidebar")) {
+        if (!anchorEl("settingsSidebar")) {
           // Deep link on first load: the SPA has no route for this path, so ask
           // it to open Appearance and reopen this page once the settings shell
           // exists.
@@ -3486,7 +3607,7 @@
         return;
       }
       if (evolutionState.active) {
-        var native = target.closest("a.settings-sidebar__item, button.settings-sidebar__back, a[data-oc-evolution-native-link]");
+        var native = anchorClosest(target, "settingsNavNative");
         if (native) {
           evolutionState.active = false;
           unmountEvolutionPage();
@@ -3533,7 +3654,7 @@
       out.navFound = !!nav;
       if (!nav) return out;
       out.beforePath = location.pathname;
-      out.navInAppearanceGroup = !!(nav.parentElement && nav.parentElement.querySelector('a.settings-sidebar__item[href="/settings/appearance"]'));
+      out.navInAppearanceGroup = !!(nav.parentElement && anchorEl("settingsNavAppearance", nav.parentElement));
       nav.click();
       out.afterPath = location.pathname;
       out.pageMounted = !!document.getElementById("oc-evolution-page");
@@ -3631,7 +3752,7 @@
       } catch (e) { out.greetingFormCheck = { error: String(e) }; }
       out.themeSection = !!document.getElementById("settings-evolution-themes");
       out.aboutSection = !!document.getElementById("settings-evolution-about");
-      var outlet = document.querySelector("#control-ui-main openclaw-router-outlet");
+      var outlet = anchorEl("routerOutletMain");
       out.outletHidden = !!outlet && outlet.style.display === "none";
     } catch (e) {
       out.error = String(e);
@@ -4447,7 +4568,7 @@
   function greetingDetectedName() {
     var name = "";
     try {
-      var el = document.querySelector(".sidebar-identity-card__name .hover-marquee__text") || document.querySelector(".sidebar-identity-card__name");
+      var el = anchorEl("sidebarIdentityText");
       if (el) name = String(el.textContent || "").replace(/\s+/g, " ").trim();
       if (!name) {
         var av = document.querySelector("[data-viewer-id][aria-label]");
@@ -4551,7 +4672,7 @@
   }
 
   function ensureGreeting() {
-    var scroll = document.querySelector(".new-session-page__scroll");
+    var scroll = anchorEl("newScroll");
     var g = document.getElementById("oc-greeting");
     if (!scroll) {
       if (g) g.remove();
@@ -4567,7 +4688,7 @@
       g.setAttribute("data-oc-greeting", "1");
     }
     var card = document.getElementById("oc-usage-card");
-    var welcome = scroll.querySelector(".agent-chat__welcome");
+    var welcome = anchorEl("welcome", scroll);
     if (card && card.parentNode === scroll) {
       if (g.parentNode !== scroll || g.nextElementSibling !== card) scroll.insertBefore(g, card);
       g.classList.remove("oc-greeting--solo");
@@ -4599,7 +4720,7 @@
     if (!card) fitGreeting(g);
     if (!greetingTimer) {
       greetingTimer = setInterval(function () {
-        if (document.querySelector(".new-session-page__scroll")) ensureGreeting();
+        if (anchorEl("newScroll")) ensureGreeting();
       }, 60000);
     }
   }
@@ -4628,7 +4749,7 @@
       fontSize: g ? Math.round(parseFloat(getComputedStyle(g).fontSize) || 0) : 0,
       rect: rect(g),
       cardRect: rect(document.getElementById("oc-usage-card")),
-      welcomeRect: rect(document.querySelector(".agent-chat__welcome"))
+      welcomeRect: rect(anchorEl("welcome"))
     };
   }
 
@@ -4995,7 +5116,7 @@
   function syncUsageCardWidth() {
     try {
       var card = document.getElementById("oc-usage-card");
-      var shell = document.querySelector(".new-session-page__composer") || document.querySelector(".new-session-page__draft");
+      var shell = anchorEl("newComposer");
       if (!card || !shell) return;
       var w = Math.round(shell.getBoundingClientRect().width);
       if (w > 200) card.style.width = w + "px";
@@ -5016,7 +5137,7 @@
       usageState.mounted = false;
       return;
     }
-    var scroll = document.querySelector(".new-session-page__scroll");
+    var scroll = anchorEl("newScroll");
     if (!scroll) {
       document.documentElement.removeAttribute("data-oc-usage-page");
       return;
@@ -5025,7 +5146,7 @@
     document.documentElement.setAttribute("data-oc-usage-page", "1");
     var card = document.getElementById("oc-usage-card");
     if (!card) {
-      var welcome = scroll.querySelector(".agent-chat__welcome");
+      var welcome = anchorEl("welcome", scroll);
       card = document.createElement("div");
       card.id = "oc-usage-card";
       card.className = "oc-uc";
@@ -5078,7 +5199,7 @@
       setTimeout(function () { positionUsageRangeThumb(); }, 350);
       setTimeout(function () {
         try {
-          var c = document.getElementById("oc-usage-card"), d = document.querySelector(".new-session-page__draft");
+          var c = document.getElementById("oc-usage-card"), d = anchorEl("newDraft");
           if (c && d) {
             var a = c.getBoundingClientRect(), b = d.getBoundingClientRect();
             usageState.rects = { cardW: Math.round(a.width), cardTop: Math.round(a.top), draftW: Math.round(b.width), draftTop: Math.round(b.top) };
@@ -5532,10 +5653,10 @@
   }
   function decorHost() {
     if (window.innerWidth < FISHER_MIN_W) return null;
-    var draft = document.querySelector(".new-session-page__draft");
+    var draft = anchorEl("newDraft");
     if (draft && pixelVisibleRect(draft)) return draft;
     if (!pixelOn("always")) return null;
-    var shells = document.querySelectorAll(".agent-chat__composer-shell");
+    var shells = anchorAll("composerShell");
     var pick = null;
     for (var i = 0; i < shells.length; i++) {
       if (pixelVisibleRect(shells[i])) pick = shells[i];
@@ -5583,7 +5704,7 @@
     // 有浮层把 shell 顶沿顶高时，改用全高顶距，避免压到 /goal 面板的按钮。
     var tuck = 14;
     if (chatHost) {
-      var inpEl = a.querySelector(".agent-chat__input");
+      var inpEl = anchorEl("composerInput", a);
       var inpRect = inpEl && pixelVisibleRect(inpEl);
       var aligned = !!(inpRect && Math.abs(inpRect.top - r.top) <= 2);
       tuck = aligned ? 14 : FISHER_H;
@@ -6004,7 +6125,7 @@
       if (HOST_OFFSCREEN && qs.get("ocPixelMenuCheck") === "1") {
         setTimeout(function () {
           try {
-            var inp = document.querySelector(".agent-chat__input");
+            var inp = anchorEl("composerInput");
             var tank = document.getElementById("oc-pixel-tank");
             if (!inp || !tank) { state.pixelMenuCheck = { ok: false, reason: "no host or tank" }; return; }
             var m = document.createElement("div");
