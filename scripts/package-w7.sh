@@ -134,9 +134,11 @@ DATA_VER="${OCE_DATA_VERSION:-$(grep -oE 'DATA_VERSION: &str = "[^"]+"' "$ROOT/c
 TAG="${OCE_RELEASE_TAG:-$REV}"
 BASE="${OCE_RELEASE_BASE_URL:-https://github.com/altairwei0-code/OpenClawEvolution/releases/download/$TAG}"
 LOG="${OCE_RELEASE_NOTES:-}"
-python3 - "$OUT_DIR" "$NAME" "$REV" "$DATA_VER" "$BASE" "$LOG" <<'PY'
-import hashlib, json, os, sys
-out_dir, name, rev, data_ver, base, notes = sys.argv[1:7]
+SIGN_KEY="${OCE_SIGNING_KEY:-$HOME/.openclaw/secrets/oce-release-ed25519.pem}"
+[ -f "$SIGN_KEY" ] || { echo "package: missing Ed25519 signing key: $SIGN_KEY (set OCE_SIGNING_KEY)" >&2; exit 1; }
+python3 - "$OUT_DIR" "$NAME" "$REV" "$DATA_VER" "$BASE" "$LOG" "$SIGN_KEY" <<'PY'
+import base64, hashlib, json, os, subprocess, sys, tempfile
+out_dir, name, rev, data_ver, base, notes, sign_key = sys.argv[1:8]
 def sha(p):
     h = hashlib.sha256()
     with open(p, 'rb') as f:
@@ -154,10 +156,35 @@ manifest = {
     'dataSha256': sha(data_zip),
     'notes': notes,
 }
+# Must match release_manifest_payload() in support.rs byte for byte.
+payload = '\n'.join([
+    'oce-release-v1',
+    'app=' + manifest['app'],
+    'data=' + manifest['data'],
+    'appSha256=' + manifest['appSha256'],
+    'dataSha256=' + manifest['dataSha256'],
+    'appUrl=' + manifest['appUrl'],
+    'dataUrl=' + manifest['dataUrl'],
+])
+fd, tmp = tempfile.mkstemp(prefix='oce-sign-', suffix='.txt')
+try:
+    with os.fdopen(fd, 'wb') as f:
+        f.write(payload.encode('utf-8'))
+    sig = subprocess.check_output([
+        'openssl', 'pkeyutl', '-sign', '-rawin', '-inkey', sign_key, '-in', tmp
+    ])
+finally:
+    try:
+        os.unlink(tmp)
+    except OSError:
+        pass
+if len(sig) != 64:
+    sys.exit('package: unexpected Ed25519 signature length %d' % len(sig))
+manifest['sig'] = base64.b64encode(sig).decode('ascii')
 mpath = os.path.join(out_dir, 'oce-release.json')
 with open(mpath, 'w', encoding='utf-8') as f:
     json.dump(manifest, f, ensure_ascii=False, indent=2)
-print('manifest:', mpath, manifest['app'], manifest['data'])
+print('manifest:', mpath, manifest['app'], manifest['data'], 'signed')
 PY
 
 echo "package ok: $APP"

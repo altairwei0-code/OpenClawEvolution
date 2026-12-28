@@ -86,7 +86,7 @@
   I18N.en["set.theme.oc.desc"] = "Three built-in palettes that work without any gateway theme files: codex (ink monochrome, Codex-style), claude (warm paper clay, Claude-style), antigravity (sky blue, Google Antigravity-style). Pick Follow OpenClaw to go back to the stock theme setting.";
   I18N.en["set.theme.auto"] = "Follow OpenClaw";
   I18N.zh["set.update.head"] = "应用更新";
-  I18N.zh["set.update.desc"] = "应用内检测新版本：可单独更新「数据包」（本地 Control UI 网页资源，立即生效），或更新整个客户端（下载新 exe 并自动重启替换）。更新源是本仓 GitHub Release，私有仓库需要访问令牌（也可用环境变量 OC_EVOLUTION_UPDATE_TOKEN）。启动后会静默检查一次。";
+  I18N.zh["set.update.desc"] = "应用内检测新版本：可单独更新「数据包」（本地 Control UI 网页资源，立即生效），或更新整个客户端（下载新 exe 并自动重启替换）。更新源是本仓 GitHub Release（公开仓库）；清单必须带 Ed25519 签名并通过内置公钥验签，未签名或哈希不符一律拒绝。启动后会静默检查一次。";
   I18N.zh["set.update.current"] = "当前版本";
   I18N.zh["set.update.check"] = "检查更新";
   I18N.zh["set.update.checking"] = "检查中…";
@@ -95,7 +95,7 @@
   I18N.zh["set.update.data.btn"] = "更新数据包";
   I18N.zh["set.update.app.btn"] = "更新客户端并重启";
   I18N.zh["set.update.token"] = "访问令牌（GitHub）";
-  I18N.zh["set.update.token.desc"] = "读取私有仓库 Release 需要；留空时尝试无令牌或环境变量 OC_EVOLUTION_UPDATE_TOKEN。令牌只保存在本机 %APPDATA%\\OpenClawEvolution\\update.json。";
+  I18N.zh["set.update.token.desc"] = "可选：仅访问私有 Release 或遇到匿名限流时填写（也可用环境变量 OC_EVOLUTION_UPDATE_TOKEN）。令牌用 Windows DPAPI 加密后存于本机 %APPDATA%\\OpenClawEvolution\\update.json。";
   I18N.zh["set.update.token.ph"] = "粘贴 GitHub 令牌（可留空）";
   I18N.zh["set.update.token.save"] = "保存令牌";
   I18N.zh["set.update.token.saved"] = "已保存令牌";
@@ -104,7 +104,7 @@
   I18N.zh["set.update.done.app"] = "已下载新客户端，正在重启安装…";
   I18N.zh["set.update.failed"] = "更新失败：{err}";
   I18N.en["set.update.head"] = "App updates";
-  I18N.en["set.update.desc"] = "Detect new versions from inside the app: update just the data pack (local Control UI web assets, applies instantly), or update the whole client (downloads the new exe and restarts itself to replace it). The feed is this repository's GitHub Release; a token is needed for the private repo (or set OC_EVOLUTION_UPDATE_TOKEN). A silent check runs after every launch.";
+  I18N.en["set.update.desc"] = "Detect new versions from inside the app: update just the data pack (local Control UI web assets, applies instantly), or update the whole client (downloads the new exe and restarts itself to replace it). The feed is this public repository's GitHub Release; the manifest must carry a valid Ed25519 signature checked against the built-in key, and unsigned manifests or hash mismatches are rejected. A silent check runs after every launch.";
   I18N.en["set.update.current"] = "Current version";
   I18N.en["set.update.check"] = "Check for updates";
   I18N.en["set.update.checking"] = "Checking…";
@@ -113,7 +113,7 @@
   I18N.en["set.update.data.btn"] = "Update data pack";
   I18N.en["set.update.app.btn"] = "Update client and restart";
   I18N.en["set.update.token"] = "Access token (GitHub)";
-  I18N.en["set.update.token.desc"] = "Needed to read Releases from the private repo; when empty we try anonymously or OC_EVOLUTION_UPDATE_TOKEN. Stored locally in %APPDATA%\\OpenClawEvolution\\update.json only.";
+  I18N.en["set.update.token.desc"] = "Optional: only needed for private Releases or anonymous rate limits (or set OC_EVOLUTION_UPDATE_TOKEN). Stored locally in %APPDATA%\\OpenClawEvolution\\update.json, encrypted with Windows DPAPI.";
   I18N.en["set.update.token.ph"] = "Paste a GitHub token (optional)";
   I18N.en["set.update.token.save"] = "Save token";
   I18N.en["set.update.token.saved"] = "Token saved";

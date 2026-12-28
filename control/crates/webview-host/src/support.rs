@@ -2,7 +2,7 @@ use anyhow::{anyhow, Result};
 use std::path::{Path, PathBuf};
 use url::Url;
 
-pub const REVISION: &str = "w7b-webview-89";
+pub const REVISION: &str = "w7b-webview-90";
 /// Data-pack baseline: the stock Control UI snapshot version this build ships with.
 pub const DATA_VERSION: &str = "2026.12.21";
 pub const DEFAULT_TITLE: &str = "OpenClaw Evolution";
@@ -98,6 +98,7 @@ pub struct Cli {
     pub splash_test: bool,
     pub splash_live: bool,
     pub selftest: bool,
+    pub verify_manifest: Option<PathBuf>,
     pub setup: bool,
     pub audio_selftest_ms: u64,
     pub help: bool,
@@ -127,6 +128,7 @@ impl Default for Cli {
             splash_test: false,
             splash_live: false,
             selftest: false,
+            verify_manifest: None,
             setup: false,
             audio_selftest_ms: 0,
             help: false,
@@ -160,6 +162,7 @@ Options:\n\
   --settle-ms <ms>         JS selftest delay after boot (default: 3500)\n\
   --timeout-ms <ms>        Offscreen timeout (default: 25000)\n\
   --selftest               Run pure offline self-tests and exit\n\
+  --verify-manifest <file> Verify an oce-release.json manifest signature (exit 0 ok / 1 rejected)\n\
   --audio-selftest-ms <ms> Capture the default render endpoint (WASAPI loopback) for <ms> and print a JSON meter summary\n\
   --version                Print host version/revision and exit\n\
   --help                   Show this help\n\
@@ -227,6 +230,9 @@ pub fn parse_cli<I: IntoIterator<Item = String>>(args: I) -> Result<Cli> {
             "--splash-live" => cli.splash_live = true,
             "--offscreen" => cli.offscreen = true,
             "--selftest" => cli.selftest = true,
+            "--verify-manifest" => {
+                cli.verify_manifest = Some(PathBuf::from(take_value("--verify-manifest")?));
+            }
             "--setup" => cli.setup = true,
             "--audio-selftest-ms" => {
                 let v = take_value("--audio-selftest-ms")?;
@@ -565,6 +571,171 @@ details{margin-top:16px;border-top:1px dashed var(--border);padding-top:10px;col
 </script></body></html>"##;
 
 
+// ===== Release manifest signature (Ed25519) =====
+
+/// Ed25519 public key (hex, 32 bytes) for signing `oce-release.json`.
+/// The matching private key stays outside the repository (see scripts/package-w7.sh).
+pub const UPDATE_PUBKEY_HEX: &str =
+    "513d84a14a1217d8b47834e94dd9863b7af86ef55aedd74b0e5c7e286543933e";
+
+/// Canonical byte string signed for a release manifest. Must match
+/// `signing_payload()` in scripts/package-w7.sh exactly.
+pub fn release_manifest_payload(v: &serde_json::Value) -> Option<String> {
+    let f = |k: &str| v.get(k).and_then(|x| x.as_str());
+    Some(format!(
+        "oce-release-v1\napp={}\ndata={}\nappSha256={}\ndataSha256={}\nappUrl={}\ndataUrl={}",
+        f("app")?,
+        f("data")?,
+        f("appSha256")?,
+        f("dataSha256")?,
+        f("appUrl")?,
+        f("dataUrl")?
+    ))
+}
+
+fn decode_hex(s: &str) -> Option<Vec<u8>> {
+    let bytes = s.trim().as_bytes();
+    if bytes.len() % 2 != 0 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(bytes.len() / 2);
+    for pair in bytes.chunks(2) {
+        let hi = (pair[0] as char).to_digit(16)?;
+        let lo = (pair[1] as char).to_digit(16)?;
+        out.push(((hi << 4) | lo) as u8);
+    }
+    Some(out)
+}
+
+pub fn verify_release_manifest_with_key(
+    v: &serde_json::Value,
+    pubkey_hex: &str,
+) -> std::result::Result<(), String> {
+    use base64::Engine as _;
+    let payload = release_manifest_payload(v)
+        .ok_or_else(|| "manifest missing signed fields".to_string())?;
+    let sig_b64 = v
+        .get("sig")
+        .and_then(|x| x.as_str())
+        .ok_or_else(|| "manifest signature missing".to_string())?;
+    let sig_vec = base64::engine::general_purpose::STANDARD
+        .decode(sig_b64.trim())
+        .map_err(|_| "manifest signature is not valid base64".to_string())?;
+    let sig_arr: [u8; 64] = sig_vec
+        .try_into()
+        .map_err(|_| "manifest signature has wrong length".to_string())?;
+    let key_vec = decode_hex(pubkey_hex).ok_or_else(|| "public key is not hex".to_string())?;
+    let key_arr: [u8; 32] = key_vec
+        .try_into()
+        .map_err(|_| "public key has wrong length".to_string())?;
+    let vk = ed25519_dalek::VerifyingKey::from_bytes(&key_arr)
+        .map_err(|_| "public key is invalid".to_string())?;
+    let sig = ed25519_dalek::Signature::from_bytes(&sig_arr);
+    vk.verify_strict(payload.as_bytes(), &sig)
+        .map_err(|_| "manifest signature invalid".to_string())
+}
+
+pub fn verify_release_manifest(v: &serde_json::Value) -> std::result::Result<(), String> {
+    verify_release_manifest_with_key(v, UPDATE_PUBKEY_HEX)
+}
+
+pub fn is_sha256_hex(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+// ===== DPAPI (Windows) for secrets at rest =====
+
+#[cfg(windows)]
+pub fn dpapi_protect(plain: &[u8]) -> Result<Vec<u8>> {
+    use windows::Win32::Foundation::{HLOCAL, LocalFree};
+    use windows::Win32::Security::Cryptography::{
+        CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData,
+    };
+    if plain.is_empty() {
+        return Err(anyhow!("refusing to protect empty secret"));
+    }
+    let input = CRYPT_INTEGER_BLOB {
+        cbData: plain.len() as u32,
+        pbData: plain.as_ptr() as *mut u8,
+    };
+    let mut out = CRYPT_INTEGER_BLOB::default();
+    unsafe {
+        CryptProtectData(
+            &input,
+            windows::core::PCWSTR::null(),
+            None,
+            None,
+            None,
+            CRYPTPROTECT_UI_FORBIDDEN,
+            &mut out,
+        )
+    }
+    .map_err(|e| anyhow!("CryptProtectData failed: {e}"))?;
+    let bytes = if out.pbData.is_null() {
+        Vec::new()
+    } else {
+        unsafe { std::slice::from_raw_parts(out.pbData, out.cbData as usize) }.to_vec()
+    };
+    if !out.pbData.is_null() {
+        unsafe {
+            let _ = LocalFree(Some(HLOCAL(out.pbData as *mut core::ffi::c_void)));
+        }
+    }
+    if bytes.is_empty() {
+        return Err(anyhow!("CryptProtectData returned empty output"));
+    }
+    Ok(bytes)
+}
+
+#[cfg(windows)]
+pub fn dpapi_unprotect(blob: &[u8]) -> Result<Vec<u8>> {
+    use windows::Win32::Foundation::{HLOCAL, LocalFree};
+    use windows::Win32::Security::Cryptography::{
+        CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptUnprotectData,
+    };
+    if blob.is_empty() {
+        return Err(anyhow!("empty DPAPI blob"));
+    }
+    let input = CRYPT_INTEGER_BLOB {
+        cbData: blob.len() as u32,
+        pbData: blob.as_ptr() as *mut u8,
+    };
+    let mut out = CRYPT_INTEGER_BLOB::default();
+    unsafe {
+        CryptUnprotectData(
+            &input,
+            None,
+            None,
+            None,
+            None,
+            CRYPTPROTECT_UI_FORBIDDEN,
+            &mut out,
+        )
+    }
+    .map_err(|e| anyhow!("CryptUnprotectData failed: {e}"))?;
+    let bytes = if out.pbData.is_null() {
+        Vec::new()
+    } else {
+        unsafe { std::slice::from_raw_parts(out.pbData, out.cbData as usize) }.to_vec()
+    };
+    if !out.pbData.is_null() {
+        unsafe {
+            let _ = LocalFree(Some(HLOCAL(out.pbData as *mut core::ffi::c_void)));
+        }
+    }
+    Ok(bytes)
+}
+
+#[cfg(not(windows))]
+pub fn dpapi_protect(_plain: &[u8]) -> Result<Vec<u8>> {
+    Err(anyhow!("DPAPI is only available on Windows"))
+}
+
+#[cfg(not(windows))]
+pub fn dpapi_unprotect(_blob: &[u8]) -> Result<Vec<u8>> {
+    Err(anyhow!("DPAPI is only available on Windows"))
+}
+
 #[allow(dead_code)]
 pub fn default_user_data_dir() -> Option<PathBuf> {
     if let Ok(local) = std::env::var("LOCALAPPDATA") {
@@ -746,5 +917,54 @@ mod tests {
         assert!(!is_unc_path(Path::new(r"C:\Temp\w7host\openclaw-webview-host.exe")));
         assert!(!is_unc_path(Path::new(r"\\?\C:\Temp\w7host\openclaw-webview-host.exe")));
         assert!(!is_unc_path(Path::new("/home/altair/projects/openclaw")));
+    }
+
+    fn sample_manifest() -> serde_json::Value {
+        serde_json::json!({
+            "app": "w7b-webview-90",
+            "data": "2026.12.21",
+            "appUrl": "https://example.invalid/OpenClawEvolution-win64.zip",
+            "dataUrl": "https://example.invalid/OpenClawEvolution-data.zip",
+            "appSha256": "a".repeat(64),
+            "dataSha256": "b".repeat(64),
+            "notes": ""
+        })
+    }
+
+    #[test]
+    fn release_manifest_signature_roundtrip_and_tamper() {
+        use base64::Engine as _;
+        use ed25519_dalek::Signer as _;
+        let sk = ed25519_dalek::SigningKey::from_bytes(&[7u8; 32]);
+        let pk_hex: String = sk.verifying_key().to_bytes().iter().map(|b| format!("{b:02x}")).collect();
+        let mut v = sample_manifest();
+        let payload = release_manifest_payload(&v).unwrap();
+        let sig = sk.sign(payload.as_bytes());
+        v["sig"] = serde_json::Value::String(base64::engine::general_purpose::STANDARD.encode(sig.to_bytes()));
+        assert!(verify_release_manifest_with_key(&v, &pk_hex).is_ok());
+
+        let mut tampered = v.clone();
+        tampered["appSha256"] = serde_json::Value::String("c".repeat(64));
+        assert!(verify_release_manifest_with_key(&tampered, &pk_hex).is_err());
+
+        let mut missing = sample_manifest();
+        missing.as_object_mut().unwrap().remove("sig");
+        assert!(verify_release_manifest_with_key(&missing, &pk_hex).is_err());
+    }
+
+    #[test]
+    fn fabricated_manifest_cannot_use_wrong_key() {
+        use base64::Engine as _;
+        let mut v = sample_manifest();
+        v["sig"] = serde_json::Value::String(base64::engine::general_purpose::STANDARD.encode([0u8; 64]));
+        assert!(verify_release_manifest(&v).is_err());
+    }
+
+    #[test]
+    fn sha256_hex_shape() {
+        assert!(is_sha256_hex(&"a".repeat(64)));
+        assert!(!is_sha256_hex(""));
+        assert!(!is_sha256_hex(&"g".repeat(64)));
+        assert!(!is_sha256_hex(&"a".repeat(63)));
     }
 }

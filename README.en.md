@@ -130,6 +130,8 @@ Common environment variables (all optional):
 
 Settings → OpenClawEvolution → App updates: checks GitHub Releases (reads the `oce-release.json` manifest) → "Update data pack" (downloads `OpenClawEvolution-data.zip`, verifies sha256, extracts to `packs\<version>` and hot-swaps) or "Update client and restart" (downloads the client zip, verifies, replaces the exe and restarts).
 
+The manifest is Ed25519-signed: the host verifies it with a built-in public key and rejects unsigned manifests, bad signatures, and missing/mismatched sha256 values. Packaging needs the signing key (default `~/.openclaw/secrets/oce-release-ed25519.pem`, override with `OCE_SIGNING_KEY`; never committed) — `scripts/package-w7.sh` adds the `sig` field automatically. The optional GitHub token is encrypted with Windows DPAPI before being written to `update.json`.
+
 ## License
 
 [MITNC-1.0](LICENSE) (MIT + NO CLAUDE — excluding Anthropic/Claude).

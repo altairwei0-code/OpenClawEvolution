@@ -130,6 +130,8 @@ OCE_PACKAGE_OUT=/tmp/oce-release bash scripts/package-w7.sh
 
 设置 → OpenClawEvolution → 应用更新：检查 GitHub Release（读取 `oce-release.json` 清单）→「更新数据包」（下载 `OpenClawEvolution-data.zip`，校验 sha256，解压到 `packs\<版本>` 并热切换）或「更新客户端并重启」（下载客户端 zip，校验，替换 exe 后重启）。
 
+清单带 Ed25519 签名：宿主内置公钥验签，未签名、验签失败或 sha256 缺失/不匹配一律拒绝。发布打包需要签名私钥（默认 `~/.openclaw/secrets/oce-release-ed25519.pem`，可用 `OCE_SIGNING_KEY` 指定，不入库）；`scripts/package-w7.sh` 会自动生成 `sig` 字段。GitHub 访问令牌（可选）用 Windows DPAPI 加密后存 `update.json`。
+
 ## 许可
 
 [MITNC-1.0](LICENSE)（MIT + NO CLAUDE，禁止 Anthropic/Claude 使用）。

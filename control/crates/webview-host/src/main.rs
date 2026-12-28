@@ -71,6 +71,22 @@ fn run() -> Result<i32> {
     if cli.selftest {
         return run_selftest(&cli);
     }
+    if let Some(path) = &cli.verify_manifest {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| anyhow::anyhow!("cannot read manifest {}: {e}", path.display()))?;
+        let v: serde_json::Value = serde_json::from_str(&text)
+            .map_err(|e| anyhow::anyhow!("manifest {} is not valid JSON: {e}", path.display()))?;
+        return match support::verify_release_manifest(&v) {
+            Ok(()) => {
+                println!("{{\"ok\":true}}");
+                Ok(0)
+            }
+            Err(e) => {
+                eprintln!("manifest rejected: {e}");
+                Ok(1)
+            }
+        };
+    }
     if cli.audio_selftest_ms > 0 {
         #[cfg(windows)]
         {
@@ -198,6 +214,58 @@ fn run_selftest(cli: &Cli) -> Result<i32> {
         None => (false, "APPDATA not available; pass --config".to_string()),
     };
     check("dashboard_config_readable", config_ok.0, config_ok.1);
+
+    {
+        use base64::Engine as _;
+        use ed25519_dalek::Signer as _;
+        let mut m = serde_json::json!({
+            "app": "w7b-webview-90",
+            "data": "2026.12.21",
+            "appUrl": "https://example.invalid/OpenClawEvolution-win64.zip",
+            "dataUrl": "https://example.invalid/OpenClawEvolution-data.zip",
+            "appSha256": "a".repeat(64),
+            "dataSha256": "b".repeat(64),
+            "notes": ""
+        });
+        let payload = support::release_manifest_payload(&m).unwrap_or_default();
+        let sk = ed25519_dalek::SigningKey::from_bytes(&[0x42u8; 32]);
+        let sig = sk.sign(payload.as_bytes());
+        m["sig"] = serde_json::Value::String(
+            base64::engine::general_purpose::STANDARD.encode(sig.to_bytes()),
+        );
+        let pk_hex: String = sk
+            .verifying_key()
+            .as_bytes()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let good = support::verify_release_manifest_with_key(&m, &pk_hex).is_ok();
+        let mut tampered = m.clone();
+        tampered["appSha256"] = serde_json::Value::String("0".repeat(64));
+        let tamper_rejected =
+            support::verify_release_manifest_with_key(&tampered, &pk_hex).is_err();
+        let wrong_key_rejected = support::verify_release_manifest(&m).is_err();
+        check(
+            "manifest_signature",
+            good && tamper_rejected && wrong_key_rejected,
+            format!(
+                "good={good} tamper_rejected={tamper_rejected} wrong_key_rejected={wrong_key_rejected}"
+            ),
+        );
+    }
+
+    #[cfg(windows)]
+    {
+        let roundtrip = support::dpapi_protect(b"oce-selftest-token")
+            .and_then(|blob| support::dpapi_unprotect(&blob))
+            .map(|plain| plain == b"oce-selftest-token")
+            .unwrap_or(false);
+        check(
+            "dpapi_roundtrip",
+            roundtrip,
+            "CryptProtectData/CryptUnprotectData".to_string(),
+        );
+    }
 
     let summary = serde_json::json!({
         "ok": ok,
@@ -595,6 +663,17 @@ mod windows_host {
             let path = dir.join("OpenClawEvolution").join("update.json");
             if let Ok(text) = std::fs::read_to_string(&path) {
                 if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
+                    if let Some(enc) = v.get("tokenEnc").and_then(|x| x.as_str()) {
+                        use base64::Engine as _;
+                        if let Ok(raw) = base64::engine::general_purpose::STANDARD.decode(enc.trim()) {
+                            if let Ok(plain) = support::dpapi_unprotect(&raw) {
+                                if let Ok(t) = String::from_utf8(plain) {
+                                    return t.trim().to_string();
+                                }
+                            }
+                        }
+                    }
+                    // Legacy plaintext token; re-saved encrypted next time.
                     if let Some(t) = v.get("token").and_then(|x| x.as_str()) {
                         return t.trim().to_string();
                     }
@@ -608,8 +687,20 @@ mod windows_host {
         if let Some(dir) = support::roaming_dir() {
             let dir = dir.join("OpenClawEvolution");
             let _ = std::fs::create_dir_all(&dir);
-            let payload = serde_json::json!({ "token": token });
-            let _ = std::fs::write(dir.join("update.json"), payload.to_string());
+            let path = dir.join("update.json");
+            let token = token.trim();
+            let payload = if token.is_empty() {
+                serde_json::json!({})
+            } else {
+                use base64::Engine as _;
+                match support::dpapi_protect(token.as_bytes()) {
+                    Ok(blob) => serde_json::json!({
+                        "tokenEnc": base64::engine::general_purpose::STANDARD.encode(blob)
+                    }),
+                    Err(_) => return, // never fall back to plaintext on disk
+                }
+            };
+            let _ = std::fs::write(path, payload.to_string());
         }
     }
 
@@ -700,20 +791,22 @@ mod windows_host {
     }
 
     fn sha256_file(path: &Path) -> String {
-        let ps = std::env::var("SystemRoot")
-            .map(|r| format!("{r}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"))
-            .unwrap_or_else(|_| "powershell.exe".to_string());
-        let script = format!(
-            "(Get-FileHash -Algorithm SHA256 -LiteralPath '{}').Hash",
-            path.to_string_lossy().replace('\'', "")
-        );
-        let out = hidden_cmd(&ps)
-            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-            .output();
-        match out {
-            Ok(o) => String::from_utf8_lossy(&o.stdout).trim().to_ascii_lowercase(),
-            Err(_) => String::new(),
+        use sha2::{Digest, Sha256};
+        use std::io::Read;
+        let mut file = match std::fs::File::open(path) {
+            Ok(f) => f,
+            Err(_) => return String::new(),
+        };
+        let mut hasher = Sha256::new();
+        let mut buf = [0u8; 64 * 1024];
+        loop {
+            match file.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => hasher.update(&buf[..n]),
+                Err(_) => return String::new(),
+            }
         }
+        format!("{:x}", hasher.finalize())
     }
 
     fn ps_expand_zip(zip: &Path, dest: &Path) -> bool {
@@ -752,6 +845,7 @@ mod windows_host {
         let v: serde_json::Value = serde_json::from_slice(&body)
             .map_err(|e| format!("feed json: {e}"))?;
         if v.get("app").is_some() {
+            support::verify_release_manifest(&v).map_err(|e| format!("manifest rejected: {e}"))?;
             return Ok(v);
         }
         if let Some(tag) = v.get("tag_name").and_then(|t| t.as_str()) {
@@ -769,6 +863,7 @@ mod windows_host {
                     if m.get("app").is_none() {
                         return Err("manifest missing app".to_string());
                     }
+                    support::verify_release_manifest(&m).map_err(|e| format!("manifest rejected: {e}"))?;
                     if let Some(o) = m.as_object_mut() {
                         o.entry("tag".to_string()).or_insert_with(|| serde_json::Value::String(tag.to_string()));
                     }
@@ -879,6 +974,9 @@ mod windows_host {
             if url.is_empty() || ver.is_empty() || ver.contains('\0') || ver.contains("..") {
                 return serde_json::json!({"type":"update-apply-result","ok":false,"target":"data","error":"manifest missing data fields"}).to_string();
             }
+            if !support::is_sha256_hex(&want) {
+                return serde_json::json!({"type":"update-apply-result","ok":false,"target":"data","error":"manifest missing or invalid dataSha256"}).to_string();
+            }
             let packs = dir.join("packs");
             let _ = std::fs::create_dir_all(&packs);
             // Expand-Archive only accepts *.zip, so keep the .zip suffix while downloading.
@@ -888,12 +986,10 @@ mod windows_host {
             if let Err(e) = curl_download(url, &token, &part, 300) {
                 return serde_json::json!({"type":"update-apply-result","ok":false,"target":"data","error":e}).to_string();
             }
-            if !want.is_empty() {
-                let got = sha256_file(&part);
-                if got != want {
-                    let _ = std::fs::remove_file(&part);
-                    return serde_json::json!({"type":"update-apply-result","ok":false,"target":"data","error":format!("sha256 mismatch: got {got}")}).to_string();
-                }
+            let got = sha256_file(&part);
+            if got != want {
+                let _ = std::fs::remove_file(&part);
+                return serde_json::json!({"type":"update-apply-result","ok":false,"target":"data","error":format!("sha256 mismatch: got {got}")}).to_string();
             }
             if !ps_expand_zip(&part, &dest) {
                 return serde_json::json!({"type":"update-apply-result","ok":false,"target":"data","error":"extract failed"}).to_string();
@@ -924,6 +1020,9 @@ mod windows_host {
             if url.is_empty() {
                 return serde_json::json!({"type":"update-apply-result","ok":false,"target":"app","error":"manifest missing appUrl"}).to_string();
             }
+            if !support::is_sha256_hex(&want) {
+                return serde_json::json!({"type":"update-apply-result","ok":false,"target":"app","error":"manifest missing or invalid appSha256"}).to_string();
+            }
             let upd = dir.join("updates");
             let _ = std::fs::remove_dir_all(&upd);
             let _ = std::fs::create_dir_all(&upd);
@@ -931,11 +1030,10 @@ mod windows_host {
             if let Err(e) = curl_download(url, &token, &zip, 600) {
                 return serde_json::json!({"type":"update-apply-result","ok":false,"target":"app","error":e}).to_string();
             }
-            if !want.is_empty() {
-                let got = sha256_file(&zip);
-                if got != want {
-                    return serde_json::json!({"type":"update-apply-result","ok":false,"target":"app","error":format!("sha256 mismatch: got {got}")}).to_string();
-                }
+            let got = sha256_file(&zip);
+            if got != want {
+                let _ = std::fs::remove_file(&zip);
+                return serde_json::json!({"type":"update-apply-result","ok":false,"target":"app","error":format!("sha256 mismatch: got {got}")}).to_string();
             }
             let extract = upd.join("extract");
             if !ps_expand_zip(&zip, &extract) {
