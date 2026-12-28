@@ -730,6 +730,8 @@
       pixelTrackCheck: state.pixelTrackCheck || null,
       emojiIconCheck: state.emojiIconCheck || null,
       agentSwitchCheck: state.agentSwitchCheck || null,
+      sidebarMenuCheck: state.sidebarMenuCheck || null,
+      sidebarMenuPickCheck: state.sidebarMenuPickCheck || null,
       anchors: anchorSelfCheck(),
       perfProbe: state.perfProbe || null,
       navTiming: (function () {
@@ -1398,6 +1400,40 @@
       setTimeout(rememberLastAgent, 400);
       setTimeout(rememberLastAgent, 1200);
     }, true);
+  }
+
+  // On launch, re-select the agent remembered in oc.lastAgent through the
+  // sidebar agent menu (Control UI ignores ?agent= for this switcher).
+  var lastAgentRestoreAttempted = false;
+
+  function restoreLastAgent() {
+    if (lastAgentRestoreAttempted) return;
+    var saved = readLastAgent();
+    if (!saved.id && !saved.name) return;
+    var card = findAgentCard();
+    if (!card) return;
+    var main = anchorEl("sidebarCardMain", card);
+    if (!main) return;
+    lastAgentRestoreAttempted = true;
+    if (saved.id && saved.id === currentAgentId()) return;
+    if (saved.name && saved.name === currentAgentName()) return;
+    main.click();
+    setTimeout(function () {
+      try {
+        var items = document.querySelectorAll('[role="menuitem"]');
+        for (var i = 0; i < items.length; i++) {
+          var txt = String(items[i].textContent || "").replace(/\s+/g, " ").trim();
+          if (!txt) continue;
+          if (saved.name && (txt === saved.name || txt.indexOf(saved.name) === 0)) {
+            items[i].click();
+            return;
+          }
+        }
+        try {
+          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        } catch (e2) {}
+      } catch (e) {}
+    }, 450);
   }
 
   var lastReportedTheme = "";
@@ -7305,10 +7341,58 @@
           }
         }, 2500);
       }
+      if (HOST_OFFSCREEN && pq.get("ocSidebarMenuCheck") === "1") {
+        setTimeout(function () {
+          try {
+            var card = findAgentCard();
+            var main = card && anchorEl("sidebarCardMain", card);
+            if (!main) { state.sidebarMenuCheck = { ok: false, reason: "no sidebar main" }; return; }
+            main.click();
+            setTimeout(function () {
+              try {
+                var nodes = document.querySelectorAll('[role="menuitem"],[role="option"],[role="menuitemradio"],[data-agent-id]');
+                var items = [];
+                for (var i = 0; i < nodes.length && items.length < 12; i++) {
+                  var n = nodes[i];
+                  items.push({
+                    tag: n.tagName,
+                    cls: String(n.className || "").slice(0, 80),
+                    role: n.getAttribute("role") || "",
+                    label: n.getAttribute("aria-label") || "",
+                    text: String(n.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80),
+                    agentId: n.getAttribute("data-agent-id") || ""
+                  });
+                }
+                state.sidebarMenuCheck = { ok: true, count: items.length, items: items };
+                var pick = pq.get("ocSidebarMenuPick") || "";
+                if (pick) {
+                  var mitems = document.querySelectorAll('[role="menuitem"]');
+                  var picked = false;
+                  for (var j = 0; j < mitems.length; j++) {
+                    var tx = String(mitems[j].textContent || "").trim();
+                    if (tx.indexOf(pick) >= 0) { mitems[j].click(); picked = true; break; }
+                  }
+                  setTimeout(function () {
+                    state.sidebarMenuPickCheck = {
+                      picked: picked,
+                      card: currentAgentName(),
+                      id: currentAgentId(),
+                      lastAgentId: readLastAgent().id || "",
+                      iconLabel: (state.windowIcon || {}).label || "",
+                      iconSource: (state.windowIcon || {}).source || ""
+                    };
+                  }, 2200);
+                }
+              } catch (e) { state.sidebarMenuCheck = { ok: false, error: "inner " + String(e) }; }
+            }, 900);
+          } catch (e) { state.sidebarMenuCheck = { ok: false, error: String(e) }; }
+        }, 2200);
+      }
     } catch (e) {}
     setupGreetingSetting();
     setupPixelSetting();
     setupLastAgentMemo();
+    [1600, 3000, 5000].forEach(function (ms) { setTimeout(restoreLastAgent, ms); });
     setupUsageCard();
     setupAudioRail();
     setTimeout(reportAuthState, 1500);

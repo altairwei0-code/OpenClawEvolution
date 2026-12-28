@@ -243,6 +243,16 @@ fn versioned_icon_path(bytes: &[u8]) -> PathBuf {
     icon_cache_path().with_file_name(format!("agent-{:016x}.ico", fnv1a64(key)))
 }
 
+/// Stable identity of an ICO (hash of its primary/largest frame). Used to tell
+/// a real avatar change apart from tiny per-render differences in small frames.
+pub fn icon_primary_hash(bytes: &[u8]) -> u64 {
+    fnv1a64(ico_primary_frame(bytes).unwrap_or(bytes))
+}
+
+pub fn same_primary_icon(a: &[u8], b: &[u8]) -> bool {
+    icon_primary_hash(a) == icon_primary_hash(b)
+}
+
 fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     let parent = path
         .parent()
