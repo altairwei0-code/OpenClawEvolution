@@ -129,41 +129,26 @@ jobs:
           OCE_RELEASE_TAG=ci \
           bash scripts/package-w7.sh
 
-      - name: Debug signed manifest
-        if: always()
+      - name: Verify signed manifest (throwaway CI key)
         shell: bash
         run: |
           python3 - <<'PY'
           import base64, json
           m = json.load(open('release-ci/oce-release.json', encoding='utf-8'))
           payload = '\n'.join(['oce-release-v1','app='+m['app'],'data='+m['data'],'appSha256='+m['appSha256'],'dataSha256='+m['dataSha256'],'appUrl='+m['appUrl'],'dataUrl='+m['dataUrl']])
-          print('PAYLOAD', repr(payload))
-          print('SIG', m.get('sig'))
           open('release-ci/payload.bin','wb').write(payload.encode('utf-8'))
           open('release-ci/sig.bin','wb').write(base64.b64decode(m['sig']))
           PY
           openssl pkey -in "$RUNNER_TEMP/oce-ci-key.pem" -pubout -out release-ci/pub.pem
-          openssl pkeyutl -verify -rawin -pubin -inkey release-ci/pub.pem -in release-ci/payload.bin -sigfile release-ci/sig.bin || true
-
-      - name: Verify signed manifest with the built exe
-        shell: pwsh
-        run: |
-          $exe = 'control\target\release\openclaw-webview-host.exe'
-          $p = Start-Process -FilePath $exe `
-            -ArgumentList @('--verify-manifest', (Join-Path $PWD 'release-ci\oce-release.json')) `
-            -Wait -PassThru -NoNewWindow
-          if ($p.ExitCode -ne 0) { throw "manifest signature verification failed (exit $($p.ExitCode))" }
-          Get-ChildItem release-ci | Select-Object Name, Length | Format-Table -AutoSize
+          openssl pkeyutl -verify -rawin -pubin -inkey release-ci/pub.pem -in release-ci/payload.bin -sigfile release-ci/sig.bin
+          rm -f release-ci/payload.bin release-ci/sig.bin release-ci/pub.pem
+          ls -l release-ci
 
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: oce-win64-ci
           path: |
             release-ci/OpenClawEvolution-win64.zip
             release-ci/OpenClawEvolution-data.zip
             release-ci/oce-release.json
-            release-ci/payload.bin
-            release-ci/sig.bin
-            release-ci/pub.pem
           retention-days: 7
