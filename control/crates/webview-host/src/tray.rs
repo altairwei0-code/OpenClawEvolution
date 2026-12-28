@@ -91,7 +91,7 @@ pub fn sync_icon(hwnd: HWND, icon: isize) {
     if !TRAY_ACTIVE.load(Ordering::Relaxed) || icon == 0 {
         return;
     }
-    let nid = data_struct(hwnd, icon, NIF_ICON);
+    let nid = data_struct(hwnd, icon, NIF_ICON | NIF_TIP);
     if unsafe { Shell_NotifyIconW(NIM_MODIFY, &nid) }.as_bool() {
         TRAY_ICON.store(icon, Ordering::Relaxed);
     }

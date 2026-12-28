@@ -102,7 +102,8 @@
     avatar: ["img.identity-avatar__image"],
     avatarAgent: [".identity-avatar--agent"],
     avatarEmoji: [".identity-avatar__text[data-avatar]"],
-    avatarFallback: [".identity-avatar__fallback svg"]
+    avatarFallback: [".identity-avatar__fallback svg"],
+    agentArcFace: [".agent-arc__face[data-agent-id]"]
   };
   // Anchors that must resolve on each route (reported by anchorSelfCheck()).
   var OC_ANCHOR_REQUIRED = {
@@ -728,6 +729,7 @@
       pixelMenuCheck: state.pixelMenuCheck || null,
       pixelTrackCheck: state.pixelTrackCheck || null,
       emojiIconCheck: state.emojiIconCheck || null,
+      agentSwitchCheck: state.agentSwitchCheck || null,
       anchors: anchorSelfCheck(),
       perfProbe: state.perfProbe || null,
       navTiming: (function () {
@@ -1326,13 +1328,47 @@
     } catch (e) {}
   }
 
+  // Resolve the sidebar card's agent id by matching its label against the
+  // agent-arc faces (the only place the id is exposed to the DOM). The URL
+  // ?agent= param goes stale after a switch, so the live DOM wins.
+  function agentIdFromSidebarCard() {
+    try {
+      var card = findAgentCard();
+      if (!card) return "";
+      var main = anchorEl("sidebarCardMain", card);
+      var label = main ? String(main.getAttribute("aria-label") || "") : "";
+      label = label.replace(/\s*·\s*切换智能体\s*$/, "").replace(/\s*·\s*Switch agent\s*$/, "").trim();
+      if (!label) return "";
+      var faces = anchorAll("agentArcFace");
+      for (var i = 0; i < faces.length; i++) {
+        var fl = (faces[i].getAttribute("aria-label") || "").trim();
+        var nm = fl
+          .replace(/^智能体:\s*/, "")
+          .replace(/^Agent:\s*/, "")
+          .replace(/^切换到\s*/, "")
+          .replace(/^Switch to\s*/, "")
+          .trim();
+        if (nm === label) return (faces[i].getAttribute("data-agent-id") || "").trim();
+      }
+    } catch (e) {}
+    return "";
+  }
+
   function currentAgentId() {
+    var fromCard = agentIdFromSidebarCard();
+    if (fromCard) return fromCard;
+    try {
+      var cm = /^\/chat\/([^\/?#]+)/.exec(location.pathname || "");
+      if (cm && cm[1]) return decodeURIComponent(cm[1]);
+    } catch (e) {}
+    var stored = readStoredAgentId();
+    if (stored) return stored;
     try {
       var sp = new URLSearchParams(location.search || "");
       var fromUrl = (sp.get("agent") || "").trim();
       if (fromUrl && location.pathname === "/new") return fromUrl;
     } catch (e) {}
-    return readStoredAgentId();
+    return "";
   }
 
   function rememberLastAgent() {
@@ -1345,6 +1381,12 @@
     if (img && img.complete && img.naturalWidth > 0) {
       var url = drawAvatarPng(img, img.naturalWidth, img.naturalHeight, 96);
       if (url) { writeLastAgent(name, url, id); return true; }
+    }
+    var emojiEl = anchorEl("avatarEmoji", card);
+    var emoji = emojiEl ? String(emojiEl.getAttribute("data-avatar") || emojiEl.textContent || "").trim() : "";
+    if (!img && emoji) {
+      var emojiUrl = drawEmojiPng(emoji, 96);
+      if (emojiUrl) { writeLastAgent(name, emojiUrl, id); return true; }
     }
     if (name || id) { writeLastAgent(name, "", id); return true; }
     return false;
@@ -1476,27 +1518,46 @@
           nameEl.textContent = liveName;
           splashState.name = liveName;
         }
+        var setSplashAvatar = function (url, stateName) {
+          if (avatar.tagName === "IMG") {
+            avatar.src = url;
+          } else {
+            var liveImg = document.createElement("img");
+            liveImg.className = "oc-splash__avatar";
+            liveImg.alt = "";
+            liveImg.src = url;
+            cardEl.replaceChild(liveImg, avatar);
+            avatar = liveImg;
+          }
+          splashState.avatar = stateName;
+          if (liveName) {
+            try {
+              localStorage.setItem("oc.lastAgent", JSON.stringify({
+                name: liveName,
+                avatar: url,
+                id: currentAgentId() || readLastAgent().id || "",
+                savedAt: Date.now()
+              }));
+            } catch (e) {}
+          }
+        };
         var img = anchorEl("avatar", agentCard);
         if (img && img.complete && img.naturalWidth > 0) {
           var url = drawAvatarPng(img, img.naturalWidth, img.naturalHeight, 96);
           if (url) {
-            if (avatar.tagName === "IMG") {
-              avatar.src = url;
-            } else {
-              var liveImg = document.createElement("img");
-              liveImg.className = "oc-splash__avatar";
-              liveImg.alt = "";
-              liveImg.src = url;
-              cardEl.replaceChild(liveImg, avatar);
-              avatar = liveImg;
-            }
-            splashState.avatar = "live";
-            if (liveName) {
-              try {
-                localStorage.setItem("oc.lastAgent", JSON.stringify({ name: liveName, avatar: url, savedAt: Date.now() }));
-              } catch (e) {}
-            }
+            setSplashAvatar(url, "live");
             return true;
+          }
+        }
+        if (!img) {
+          var liveEmojiEl = anchorEl("avatarEmoji", agentCard);
+          var liveEmoji = liveEmojiEl ? String(liveEmojiEl.getAttribute("data-avatar") || liveEmojiEl.textContent || "").trim() : "";
+          if (liveEmoji) {
+            var emojiUrl = drawEmojiPng(liveEmoji, 96);
+            if (emojiUrl) {
+              setSplashAvatar(emojiUrl, "live-emoji");
+              return true;
+            }
           }
         }
         return false;
@@ -7185,6 +7246,64 @@
             state.emojiIconCheck = { ok: false, error: String(e) };
           }
         }, 1200);
+      }
+      if (HOST_OFFSCREEN && pq.get("ocAgentSwitchCheck")) {
+        setTimeout(function () {
+          try {
+            var want = pq.get("ocAgentSwitchCheck") || "";
+            function activeFaceIdNow() {
+              var fs = anchorAll("agentArcFace");
+              for (var i = 0; i < fs.length; i++) {
+                var fl = fs[i].getAttribute("aria-label") || "";
+                if (fl.indexOf("智能体:") === 0 || fl.indexOf("Agent:") === 0) {
+                  return (fs[i].getAttribute("data-agent-id") || "").trim();
+                }
+              }
+              return "";
+            }
+            var before = activeFaceIdNow();
+            var faces = anchorAll("agentArcFace");
+            var target = null;
+            for (var i = 0; i < faces.length; i++) {
+              if ((faces[i].getAttribute("data-agent-id") || "").trim() === want) target = faces[i];
+            }
+            if (!target) {
+              state.agentSwitchCheck = { ok: false, reason: "no target face", before: before };
+              return;
+            }
+            target.click();
+            setTimeout(function () {
+              try {
+                var after = activeFaceIdNow();
+                state.agentSwitchCheck = {
+                  ok: true,
+                  want: want,
+                  before: before,
+                  after: after,
+                  card: currentAgentName(),
+                  agentId: currentAgentId(),
+                  storedId: readStoredAgentId(),
+                  lastAgentId: readLastAgent().id || "",
+                  iconSource: (state.windowIcon || {}).source || "",
+                  iconLabel: (state.windowIcon || {}).label || ""
+                };
+                if (after === want && before && before !== want) {
+                  var fs2 = anchorAll("agentArcFace");
+                  for (var k = 0; k < fs2.length; k++) {
+                    if ((fs2[k].getAttribute("data-agent-id") || "").trim() === before) {
+                      fs2[k].click();
+                      break;
+                    }
+                  }
+                }
+              } catch (e) {
+                state.agentSwitchCheck = { ok: false, error: String(e) };
+              }
+            }, 5200);
+          } catch (e) {
+            state.agentSwitchCheck = { ok: false, error: String(e) };
+          }
+        }, 2500);
       }
     } catch (e) {}
     setupGreetingSetting();

@@ -337,6 +337,7 @@ mod windows_host {
     const WM_APP_QUOTA_RESULT: u32 = 0x8000 + 44; // 43 is notify::WM_APP_NOTIFY_ACTIVATE
     // 45 is audio::WM_APP_AUDIO_LEVEL (posted by the audio meter thread).
     const AUDIO_GATE_TIMER_ID: usize = 0x0C0A;
+    const ICON_REFRESH_TIMER_ID: usize = 0x0C0B;
     const WM_APP_UPDATE_RESULT: u32 = 0x8000 + 48;
     static UPDATE_RESULT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
     static UPDATE_MANIFEST: std::sync::Mutex<Option<serde_json::Value>> = std::sync::Mutex::new(None);
@@ -1238,15 +1239,18 @@ mod windows_host {
             }
             ok = true;
         }
+        if ok && small_icon_raw != 0 {
+            tray::sync_icon(hwnd, small_icon_raw);
+        }
+        // Keep the previous handles alive until the tray has switched to the
+        // new one; destroying them first can leave the notification area
+        // showing a dead HICON until the next full repaint.
         old_handles.sort_unstable();
         old_handles.dedup();
         for raw in old_handles {
             if raw != 0 && !fresh_handles.contains(&raw) {
                 let _ = unsafe { DestroyIcon(HICON(raw as *mut _)) };
             }
-        }
-        if ok && small_icon_raw != 0 {
-            tray::sync_icon(hwnd, small_icon_raw);
         }
         ok
     }
@@ -1472,6 +1476,23 @@ mod windows_host {
             WM_TIMER => {
                 if wparam.0 == AUDIO_GATE_TIMER_ID {
                     audio_refresh_gate(hwnd);
+                    return LRESULT(0);
+                }
+                if wparam.0 == ICON_REFRESH_TIMER_ID {
+                    let _ = unsafe { KillTimer(Some(hwnd), ICON_REFRESH_TIMER_ID) };
+                    refresh_taskbar_button(hwnd);
+                    let small = unsafe {
+                        SendMessageW(
+                            hwnd,
+                            WM_GETICON,
+                            Some(WPARAM(0)),
+                            Some(LPARAM(0)),
+                        )
+                    }
+                    .0 as isize;
+                    if small != 0 {
+                        tray::sync_icon(hwnd, small);
+                    }
                     return LRESULT(0);
                 }
                 DefWindowProcW(hwnd, msg, wparam, lparam)
@@ -2970,6 +2991,20 @@ mod windows_host {
                                             }
                                         }
                                         refresh_taskbar_button(hwnd_for_ipc);
+                                        if !OFFSCREEN_MODE.load(Ordering::Relaxed) {
+                                            // Explorer may rebuild the taskbar
+                                            // button from a cached shortcut icon
+                                            // if DeleteTab/AddTab runs before the
+                                            // shortcut refresh propagates; retry.
+                                            let _ = unsafe {
+                                                SetTimer(
+                                                    Some(hwnd_for_ipc),
+                                                    ICON_REFRESH_TIMER_ID,
+                                                    300,
+                                                    None,
+                                                )
+                                            };
+                                        }
                                     }
                                     Err(err) => {
                                         state.last_icon_error = Some(format!("{err:#}"));
