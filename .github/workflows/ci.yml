@@ -111,9 +111,12 @@ jobs:
           $cfg = Join-Path $env:RUNNER_TEMP 'oce-ci-config.json'
           '{"url":"http://127.0.0.1:18789/"}' | Set-Content -Encoding utf8 $cfg
           $exe = 'control\target\release\openclaw-webview-host.exe'
-          $argsList = @('--selftest', '--config', $cfg, '--webui-root', (Join-Path $PWD 'webui\dist'))
-          & $exe @argsList
-          if ($LASTEXITCODE -ne 0) { throw "host selftest failed (exit $LASTEXITCODE)" }
+          $out = Join-Path $env:RUNNER_TEMP 'oce-selftest.json'
+          $p = Start-Process -FilePath $exe `
+            -ArgumentList @('--selftest', '--config', $cfg, '--webui-root', (Join-Path $PWD 'webui\dist')) `
+            -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out
+          Get-Content $out
+          if ($p.ExitCode -ne 0) { throw "host selftest failed (exit $($p.ExitCode))" }
 
       - name: Package with a throwaway CI signing key
         shell: bash
@@ -130,8 +133,10 @@ jobs:
         shell: pwsh
         run: |
           $exe = 'control\target\release\openclaw-webview-host.exe'
-          & $exe --verify-manifest (Join-Path $PWD 'release-ci\oce-release.json')
-          if ($LASTEXITCODE -ne 0) { throw "manifest signature verification failed" }
+          $p = Start-Process -FilePath $exe `
+            -ArgumentList @('--verify-manifest', (Join-Path $PWD 'release-ci\oce-release.json')) `
+            -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { throw "manifest signature verification failed (exit $($p.ExitCode))" }
           Get-ChildItem release-ci | Select-Object Name, Length | Format-Table -AutoSize
 
       - uses: actions/upload-artifact@v4
