@@ -11,3 +11,6 @@ webui/dist/
 
 # Local tooling state
 /.openclaw/
+
+# CI snapshot scratch
+/.oce-snapshot/
