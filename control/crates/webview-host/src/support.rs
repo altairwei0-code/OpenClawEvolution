@@ -2,7 +2,7 @@ use anyhow::{anyhow, Result};
 use std::path::{Path, PathBuf};
 use url::Url;
 
-pub const REVISION: &str = "w7b-webview-88";
+pub const REVISION: &str = "w7b-webview-89";
 /// Data-pack baseline: the stock Control UI snapshot version this build ships with.
 pub const DATA_VERSION: &str = "2026.12.21";
 pub const DEFAULT_TITLE: &str = "OpenClaw Evolution";
@@ -38,6 +38,21 @@ pub fn icon_file_name() -> String {
 /// Explicit icon path override (`OC_EVOLUTION_ICON` / `--icon`).
 pub fn icon_override() -> Option<PathBuf> {
     env_nonempty("OC_EVOLUTION_ICON").map(PathBuf::from)
+}
+
+/// Follow the active agent's avatar for the app icon (window / taskbar / tray /
+/// shortcut). On by default so a normal launch reads the last cached local
+/// agent avatar; the bundled OpenClaw logo is only the first-launch fallback
+/// (before any avatar has been captured). `OC_EVOLUTION_ICON_FOLLOW=0` opts out
+/// and keeps the logo.
+pub fn icon_follow_enabled() -> bool {
+    match std::env::var("OC_EVOLUTION_ICON_FOLLOW") {
+        Ok(v) => {
+            let v = v.trim().to_ascii_lowercase();
+            !(v == "0" || v == "off" || v == "false" || v == "no")
+        }
+        Err(_) => true,
+    }
 }
 
 /// Explicit dashboard config override (`OC_EVOLUTION_CONFIG` / `--config`).

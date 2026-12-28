@@ -24,7 +24,8 @@ run_case() {
   local name="$1" url="$2" envname="${3:-}" envval="${4:-}" tmo="${5:-$TIMEOUT}"
   local win_sum="${WIN_DIR}\\${name}.json"
   rm -f "$UNIX_DIR/$name.json"
-  local env_prefix=""
+  # Offscreen regression must not touch the real agent.ico cache / shortcut.
+  local env_prefix="\$env:OC_EVOLUTION_ICON_FOLLOW='0'; "
   if [ -n "$envname" ]; then
     local en ev
     IFS=';' read -ra EN <<< "$envname"

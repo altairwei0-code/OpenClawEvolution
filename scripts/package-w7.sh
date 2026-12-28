@@ -35,7 +35,7 @@ OpenClaw Evolution 客户端 (portable)
 启动
 ----
 双击 openclaw-webview-host.exe 即可（便携客户端，无需命令行脚本）。
-程序图标为 OpenClaw 标志；如需图标跟随当前智能体头像，设置环境变量 OC_EVOLUTION_ICON_FOLLOW=1。
+启动后图标自动跟随本机智能体头像（首次启动尚无头像缓存时用 OpenClaw 标志）；如要固定标志，设置环境变量 OC_EVOLUTION_ICON_FOLLOW=0。
 
 连接你的 OpenClaw 网关
 ----------------------

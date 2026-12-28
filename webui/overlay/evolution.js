@@ -17,7 +17,8 @@
   var PIXEL_ALWAYS_DEFAULT = __OC_EVOLUTION_PIXEL_ALWAYS__;
   // Offscreen/test isolation: ignore localStorage["oc.pixel"] overrides.
   var PIXEL_DEFAULTS_ONLY = __OC_EVOLUTION_PIXEL_DEFAULTS__;
-  // Off by default: the window/tray/shortcut icon stays the OpenClaw logo.
+  // On by default: the window/tray/shortcut icon follows the active agent
+  // avatar (the host falls back to the OpenClaw logo until one is cached).
   var ICON_FOLLOW = __OC_EVOLUTION_ICON_FOLLOW__;
   var FISHER_COLOR = "__OC_EVOLUTION_FISHER_COLOR__";
   var FISHER_SCALE = Number("__OC_EVOLUTION_FISHER_SCALE__") || 0;

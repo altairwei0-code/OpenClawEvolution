@@ -119,7 +119,7 @@ Common environment variables (all optional):
 | `OC_EVOLUTION_UPDATE_TOKEN` | GitHub token (also settable in settings) |
 | `OC_EVOLUTION_WEBUI_ROOT` | Local `webui/dist` root |
 | `OC_EVOLUTION_TITLE` / `OC_EVOLUTION_AUMID` / `OC_EVOLUTION_SHORTCUT_NAME` / `OC_EVOLUTION_ICON` / `OC_EVOLUTION_ICON_NAME` | Window title, notification identity, shortcut name, icons (default `openclaw.ico`, the OpenClaw logo) |
-| `OC_EVOLUTION_ICON_FOLLOW=1` | Taskbar/tray/shortcut icon follows the current agent avatar (off by default: keeps the OpenClaw logo) |
+| `OC_EVOLUTION_ICON_FOLLOW=0` | Taskbar/tray/shortcut icon follows the current agent avatar (on by default: startup reads the last cached local agent avatar; the OpenClaw logo is only the first-launch fallback before any avatar is cached) |
 | `OC_EVOLUTION_FISHER` / `OC_EVOLUTION_TANK` / `OC_EVOLUTION_COOK` / `OC_EVOLUTION_PALM` / `OC_EVOLUTION_TANK_CRITTERS` / `OC_EVOLUTION_PIXEL_ALWAYS` | Pixel scene toggles (also in settings, stored in localStorage) |
 | `OC_EVOLUTION_PIXEL_DEFAULTS=1` | Ignore saved pixel prefs and use env/host defaults only (offscreen regression) |
 

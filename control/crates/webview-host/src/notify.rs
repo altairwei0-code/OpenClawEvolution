@@ -31,7 +31,7 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
-use crate::support::{aumid as app_aumid, is_unc_path, shortcut_name, toast_xml};
+use crate::support::{aumid as app_aumid, icon_follow_enabled, is_unc_path, shortcut_name, toast_xml};
 
 pub const WM_APP_NOTIFY_ACTIVATE: u32 = 0x8000 + 43;
 
@@ -160,6 +160,28 @@ pub fn icon_cache_path() -> PathBuf {
         }
     }
     std::env::temp_dir().join("OpenClawEvolution").join("agent.ico")
+}
+
+/// Startup icon for a normal launch: the last captured local agent avatar
+/// (its versioned ICO when present, else the stable fallback). Returns None
+/// on the very first launch, before any avatar has been cached, or when icon
+/// following is explicitly disabled; callers then use the bundled OpenClaw
+/// logo.
+pub fn startup_icon_path() -> Option<PathBuf> {
+    if !icon_follow_enabled() {
+        return None;
+    }
+    let stable = icon_cache_path();
+    let bytes = std::fs::read(&stable).ok()?;
+    if !is_valid_ico(&bytes) {
+        return None;
+    }
+    let versioned = versioned_icon_path(&bytes);
+    if versioned.is_file() {
+        Some(versioned)
+    } else {
+        Some(stable)
+    }
 }
 
 /// Minimal ICONDIR sanity check so a truncated/partial file never becomes the
@@ -491,10 +513,14 @@ pub fn ensure_start_menu_shortcut() -> Result<String> {
     }
     // Rewriting the .lnk on every launch makes Explorer drop the pinned icon
     // until it re-reads the file, so skip when nothing changed.
+    // When following the agent avatar, the shortcut points at the cached
+    // agent.ico; until the first avatar is captured (or when following is
+    // disabled) it falls back to the exe's embedded OpenClaw logo.
+    let icon_target = startup_icon_path().unwrap_or_else(|| exe.clone());
     let desired_stamp = format!(
         "{}|{}|{}",
         exe.display(),
-        icon_cache_path().display(),
+        icon_target.display(),
         app_aumid()
     );
     if path.is_file() {
@@ -515,17 +541,12 @@ pub fn ensure_start_menu_shortcut() -> Result<String> {
     let exe_w = wide(&exe.to_string_lossy());
     let dir_w = wide(&exe_dir.to_string_lossy());
     let desc_w = wide("OpenClaw Evolution desktop notifications");
-    let icon = icon_cache_path();
-    let icon_w = wide(&icon.to_string_lossy());
     unsafe {
         link.SetPath(PCWSTR(exe_w.as_ptr()))?;
         link.SetWorkingDirectory(PCWSTR(dir_w.as_ptr()))?;
         link.SetDescription(PCWSTR(desc_w.as_ptr()))?;
-        if icon.is_file() {
-            link.SetIconLocation(PCWSTR(icon_w.as_ptr()), 0)?;
-        } else {
-            link.SetIconLocation(PCWSTR(exe_w.as_ptr()), 0)?;
-        }
+        let icon_w = wide(&icon_target.to_string_lossy());
+        link.SetIconLocation(PCWSTR(icon_w.as_ptr()), 0)?;
     }
     let persist: IPersistFile = link.cast().context("cast IShellLinkW -> IPersistFile")?;
     save_shortcut_atomically(&persist, &path)?;

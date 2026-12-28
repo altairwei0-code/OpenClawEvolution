@@ -1161,6 +1161,12 @@ mod windows_host {
         if let Some(path) = support::icon_override() {
             candidates.push(path);
         }
+        // After the first successful avatar capture the cached agent ICO is
+        // the startup icon; the bundled OpenClaw logo is only the first-launch
+        // fallback (and the icon when following is explicitly disabled).
+        if let Some(cached) = notify::startup_icon_path() {
+            candidates.push(cached);
+        }
         if let Ok(exe) = std::env::current_exe() {
             if let Some(dir) = exe.parent() {
                 candidates.push(dir.join(support::icon_file_name()));
@@ -1585,12 +1591,17 @@ mod windows_host {
         if let Some(path) = &cli.icon {
             candidates.push(path.clone());
         }
+        if let Some(path) = support::icon_override() {
+            candidates.push(path);
+        }
+        if let Some(cached) = notify::startup_icon_path() {
+            candidates.push(cached);
+        }
         if let Ok(exe) = std::env::current_exe() {
             if let Some(dir) = exe.parent() {
                 candidates.push(dir.join(support::icon_file_name()));
             }
         }
-        candidates.push(notify::icon_cache_path());
         for path in candidates {
             if !path.is_file() {
                 continue;
@@ -2446,7 +2457,7 @@ mod windows_host {
             )
             .replace(
                 "__OC_EVOLUTION_ICON_FOLLOW__",
-                if env_flag("OC_EVOLUTION_ICON_FOLLOW", false) { "true" } else { "false" },
+                if support::icon_follow_enabled() { "true" } else { "false" },
             )
             .replace(
                 "__OC_EVOLUTION_COOK__",

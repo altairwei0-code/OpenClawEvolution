@@ -119,7 +119,7 @@ OCE_PACKAGE_OUT=/tmp/oce-release bash scripts/package-w7.sh
 | `OC_EVOLUTION_UPDATE_TOKEN` | GitHub 令牌（设置页也可填） |
 | `OC_EVOLUTION_WEBUI_ROOT` | 本地 `webui/dist` 根目录 |
 | `OC_EVOLUTION_TITLE` / `OC_EVOLUTION_AUMID` / `OC_EVOLUTION_SHORTCUT_NAME` / `OC_EVOLUTION_ICON` / `OC_EVOLUTION_ICON_NAME` | 窗口标题、通知身份、快捷方式名、图标（默认 `openclaw.ico`，OpenClaw 标志） |
-| `OC_EVOLUTION_ICON_FOLLOW=1` | 任务栏/托盘/快捷方式图标跟随当前智能体头像（默认关，保持 OpenClaw 标志） |
+| `OC_EVOLUTION_ICON_FOLLOW=0` | 任务栏/托盘/快捷方式图标跟随当前智能体头像（默认开：启动即读上次缓存的本机智能体头像；OpenClaw 标志只在首次启动、尚无头像缓存时作默认） |
 | `OC_EVOLUTION_FISHER` / `OC_EVOLUTION_TANK` / `OC_EVOLUTION_COOK` / `OC_EVOLUTION_PALM` / `OC_EVOLUTION_TANK_CRITTERS` / `OC_EVOLUTION_PIXEL_ALWAYS` | 像素场景开关（设置页也可改，存 localStorage） |
 | `OC_EVOLUTION_PIXEL_DEFAULTS=1` | 忽略本机保存的像素偏好，只用环境/宿主默认（离屏回归用） |
 
