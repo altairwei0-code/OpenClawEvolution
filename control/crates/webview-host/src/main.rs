@@ -36,50 +36,8 @@ fn apply_exe_update_args(args: &[String], idx: usize) -> i32 {
     }
 }
 
-/// Helper for MyDockFinder icon refresh: wait for the old host process to exit,
-/// then start a fresh host process (new process = new dock cache entry).
-#[cfg(windows)]
-fn relaunch_after_args(args: &[String], idx: usize) -> i32 {
-    use std::time::Duration;
-    use windows::Win32::Foundation::CloseHandle;
-    use windows::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE};
-    let pid: u32 = match args.get(idx + 1).and_then(|s| s.trim().parse::<u32>().ok()) {
-        Some(p) if p > 0 => p,
-        _ => return 2,
-    };
-    let mut waited = false;
-    unsafe {
-        if let Ok(handle) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
-            let _ = WaitForSingleObject(handle, 15_000);
-            let _ = CloseHandle(handle);
-            waited = true;
-        }
-    }
-    if !waited {
-        std::thread::sleep(Duration::from_millis(400));
-    }
-    let exe = match std::env::current_exe() {
-        Ok(p) => p,
-        Err(_) => return 3,
-    };
-    let mut cmd = std::process::Command::new(&exe);
-    if let Some(dir) = exe.parent() {
-        cmd.current_dir(dir);
-    }
-    match cmd.spawn() {
-        Ok(_) => 0,
-        Err(_) => 1,
-    }
-}
-
 fn main() {
     let raw_args: Vec<String> = std::env::args().collect();
-    if let Some(i) = raw_args.iter().position(|a| a == "--relaunch-after") {
-        #[cfg(windows)]
-        std::process::exit(relaunch_after_args(&raw_args, i));
-        #[cfg(not(windows))]
-        std::process::exit(2);
-    }
     if let Some(i) = raw_args.iter().position(|a| a == "--apply-update") {
         #[cfg(windows)]
         std::process::exit(apply_exe_update_args(&raw_args, i));
@@ -380,7 +338,6 @@ mod windows_host {
     // 45 is audio::WM_APP_AUDIO_LEVEL (posted by the audio meter thread).
     const AUDIO_GATE_TIMER_ID: usize = 0x0C0A;
     const ICON_REFRESH_TIMER_ID: usize = 0x0C0B;
-    const ICON_RELAUNCH_TIMER_ID: usize = 0x0C0C;
     const WM_APP_UPDATE_RESULT: u32 = 0x8000 + 48;
     static UPDATE_RESULT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
     static UPDATE_MANIFEST: std::sync::Mutex<Option<serde_json::Value>> = std::sync::Mutex::new(None);
@@ -1383,100 +1340,6 @@ mod windows_host {
         }
     }
 
-    fn dock_refresh_enabled() -> bool {
-        !matches!(
-            std::env::var("OC_EVOLUTION_DOCK_REFRESH")
-                .unwrap_or_default()
-                .trim()
-                .to_ascii_lowercase()
-                .as_str(),
-            "0" | "off" | "false" | "no" | "never"
-        )
-    }
-
-    fn my_dock_finder_running() -> bool {
-        use windows::Win32::Foundation::CloseHandle;
-        use windows::Win32::System::Diagnostics::ToolHelp::{
-            CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
-            TH32CS_SNAPPROCESS,
-        };
-        unsafe {
-            let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
-                return false;
-            };
-            let mut pe = PROCESSENTRY32W {
-                dwSize: size_of::<PROCESSENTRY32W>() as u32,
-                ..Default::default()
-            };
-            let mut found = false;
-            if Process32FirstW(snap, &mut pe).is_ok() {
-                loop {
-                    let end = pe
-                        .szExeFile
-                        .iter()
-                        .position(|&c| c == 0)
-                        .unwrap_or(pe.szExeFile.len());
-                    let name =
-                        String::from_utf16_lossy(&pe.szExeFile[..end]).to_ascii_lowercase();
-                    if name == "dock_64.exe" || name == "mydock.exe" {
-                        found = true;
-                        break;
-                    }
-                    if Process32NextW(snap, &mut pe).is_err() {
-                        break;
-                    }
-                }
-            }
-            let _ = CloseHandle(snap);
-            found
-        }
-    }
-
-    /// MyDockFinder caches a window/process icon and only re-reads it for a
-    /// brand-new process/window. Allow one relaunch per icon hash per 30s so a
-    /// mistaken/looping icon update can never bounce the app endlessly.
-    fn dock_relaunch_guard_allows() -> bool {
-        let Ok(bytes) = std::fs::read(notify::icon_cache_path()) else {
-            return true;
-        };
-        let hash = notify::icon_primary_hash(&bytes);
-        let path = notify::icon_cache_path().with_file_name("dock-relaunch.txt");
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        if let Ok(text) = std::fs::read_to_string(&path) {
-            let mut parts = text.split_whitespace();
-            if let (Some(h), Some(t)) = (parts.next(), parts.next()) {
-                if h == format!("{hash:016x}") {
-                    if let Ok(ts) = t.parse::<u64>() {
-                        if now.saturating_sub(ts) < 30 {
-                            return false;
-                        }
-                    }
-                }
-            }
-        }
-        let _ = std::fs::write(&path, format!("{hash:016x} {now}"));
-        true
-    }
-
-    fn request_dock_relaunch(hwnd: HWND) {
-        if !dock_refresh_enabled() || !my_dock_finder_running() || !dock_relaunch_guard_allows() {
-            return;
-        }
-        let Ok(exe) = std::env::current_exe() else {
-            return;
-        };
-        let helper = std::process::Command::new(&exe)
-            .arg("--relaunch-after")
-            .arg(std::process::id().to_string())
-            .spawn();
-        if helper.is_ok() {
-            request_quit(hwnd);
-        }
-    }
-
     unsafe extern "system" fn wnd_proc(
         hwnd: HWND,
         msg: u32,
@@ -1630,11 +1493,6 @@ mod windows_host {
                     if small != 0 {
                         tray::sync_icon(hwnd, small);
                     }
-                    return LRESULT(0);
-                }
-                if wparam.0 == ICON_RELAUNCH_TIMER_ID {
-                    let _ = unsafe { KillTimer(Some(hwnd), ICON_RELAUNCH_TIMER_ID) };
-                    request_dock_relaunch(hwnd);
                     return LRESULT(0);
                 }
                 DefWindowProcW(hwnd, msg, wparam, lparam)
@@ -3110,8 +2968,6 @@ mod windows_host {
                                         state.last_icon_label = Some(label);
                                         state.last_icon_bytes = bytes.len();
                                         state.last_icon_error = None;
-                                        let previous_icon =
-                                            std::fs::read(notify::icon_cache_path()).ok();
                                         if !OFFSCREEN_MODE.load(Ordering::Relaxed) {
                                             match notify::write_icon_cache(&bytes) {
                                                 Ok(Some(icon_path)) => {
@@ -3120,25 +2976,6 @@ mod windows_host {
                                                     {
                                                         state.last_icon_error =
                                                             Some(format!("shortcut icon: {err:#}"));
-                                                    }
-                                                    let icon_changed = previous_icon
-                                                        .as_deref()
-                                                        .map(|old| {
-                                                            !notify::same_primary_icon(old, &bytes)
-                                                        })
-                                                        .unwrap_or(false);
-                                                    if icon_changed
-                                                        && dock_refresh_enabled()
-                                                        && my_dock_finder_running()
-                                                    {
-                                                        let _ = unsafe {
-                                                            SetTimer(
-                                                                Some(hwnd_for_ipc),
-                                                                ICON_RELAUNCH_TIMER_ID,
-                                                                900,
-                                                                None,
-                                                            )
-                                                        };
                                                     }
                                                 }
                                                 Ok(None) => {
