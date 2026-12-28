@@ -5462,6 +5462,10 @@
     ensureTank();
     ensureCook();
     ensurePalm();
+    // Start the 120ms anchor tracker at boot (not only after a resize): route
+    // transitions animate the composer width, and the one-shot mutation pass
+    // can land mid-transition and leave the scene at stale coordinates.
+    startPixelTracker();
     window.addEventListener("resize", function () { syncUsageCardWidth(); ensureFisher(); ensureTank(); ensureCook(); ensurePalm(); startPixelTracker(); });
     window.addEventListener("scroll", function () { positionFisher(); positionTank(); positionCook(); positionPalm(); }, true);
   }
