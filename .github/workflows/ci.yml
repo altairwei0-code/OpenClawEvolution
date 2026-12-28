@@ -49,6 +49,16 @@ jobs:
           node --check webui/overlay/evolution.js
           node scripts/check-anchors.mjs
 
+      - name: Fetch stock Control UI snapshot from npm
+        shell: bash
+        run: |
+          npm pack "openclaw@${OCE_OPENCLAW_VERSION}" --pack-destination "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/oce-snapshot"
+          tar -xzf "$RUNNER_TEMP/openclaw-${OCE_OPENCLAW_VERSION}.tgz" -C "$RUNNER_TEMP/oce-snapshot"
+          rm -rf webui/dist
+          cp -a "$RUNNER_TEMP/oce-snapshot/package/dist/control-ui" webui/dist
+          test -f webui/dist/index.html
+
       - name: Rust unit tests
         shell: pwsh
         run: cargo test --manifest-path control/Cargo.toml --locked
