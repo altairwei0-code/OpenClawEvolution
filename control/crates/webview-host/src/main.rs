@@ -2947,24 +2947,26 @@ mod windows_host {
                                         state.last_icon_label = Some(label);
                                         state.last_icon_bytes = bytes.len();
                                         state.last_icon_error = None;
-                                        match notify::write_icon_cache(&bytes) {
-                                            Ok(Some(icon_path)) => {
-                                                if let Err(err) =
-                                                    notify::refresh_shortcut_icon(&icon_path)
-                                                {
-                                                    state.last_icon_error =
-                                                        Some(format!("shortcut icon: {err:#}"));
+                                        if !OFFSCREEN_MODE.load(Ordering::Relaxed) {
+                                            match notify::write_icon_cache(&bytes) {
+                                                Ok(Some(icon_path)) => {
+                                                    if let Err(err) =
+                                                        notify::refresh_shortcut_icon(&icon_path)
+                                                    {
+                                                        state.last_icon_error =
+                                                            Some(format!("shortcut icon: {err:#}"));
+                                                    }
                                                 }
-                                            }
-                                            Ok(None) => {
-                                                state.last_icon_error = Some(
-                                                    "icon cache: rejected invalid ICO payload"
-                                                        .to_string(),
-                                                );
-                                            }
-                                            Err(err) => {
-                                                state.last_icon_error =
-                                                    Some(format!("icon cache: {err:#}"));
+                                                Ok(None) => {
+                                                    state.last_icon_error = Some(
+                                                        "icon cache: rejected invalid ICO payload"
+                                                            .to_string(),
+                                                    );
+                                                }
+                                                Err(err) => {
+                                                    state.last_icon_error =
+                                                        Some(format!("icon cache: {err:#}"));
+                                                }
                                             }
                                         }
                                         refresh_taskbar_button(hwnd_for_ipc);

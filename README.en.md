@@ -37,7 +37,7 @@ Key points:
 - Per-monitor-V2 DPI awareness: initial window clamped to the work area and centered; companions scale with the composer's logical width and follow it live.
 - System tray icon that follows the current agent avatar (same ICO as window/taskbar); click restores, right-click shows the show/quit menu.
 - Close-button behaviour: Quit or Keep in background (tray), selectable in settings; `OC_EVOLUTION_CLOSE_MODE` sets the default.
-- Desktop notifications (ToastGeneric, click activates the window); splash screen (last agent avatar + progress bar, previewable); desktop-audio-reactive rail; icon follows agent.
+- Desktop notifications (ToastGeneric, click activates the window); splash screen (last agent avatar + progress bar, previewable); desktop-audio-reactive rail; icon follows the active agent (image avatar when present; emoji-only agents render as the emoji on a solid rounded background).
 
 **Gateway & configuration**
 

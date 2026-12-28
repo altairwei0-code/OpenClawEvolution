@@ -101,6 +101,7 @@
     sidebarIdentityText: [".sidebar-identity-card__name .hover-marquee__text", ".sidebar-identity-card__name"],
     avatar: ["img.identity-avatar__image"],
     avatarAgent: [".identity-avatar--agent"],
+    avatarEmoji: [".identity-avatar__text[data-avatar]"],
     avatarFallback: [".identity-avatar__fallback svg"]
   };
   // Anchors that must resolve on each route (reported by anchorSelfCheck()).
@@ -726,6 +727,7 @@
       pixel: pixelSnapshot(),
       pixelMenuCheck: state.pixelMenuCheck || null,
       pixelTrackCheck: state.pixelTrackCheck || null,
+      emojiIconCheck: state.emojiIconCheck || null,
       anchors: anchorSelfCheck(),
       perfProbe: state.perfProbe || null,
       navTiming: (function () {
@@ -1748,6 +1750,44 @@
     return canvas.toDataURL("image/png");
   }
 
+  // Emoji-only agents (no avatar image) get a deterministic solid background
+  // with the emoji centered, matching the in-UI fallback avatar.
+  var EMOJI_BG = ["#4b74d6", "#7a5fd0", "#cf5f8e", "#cc7a34", "#2f9a76", "#2f93a8", "#a05cc2", "#c65353"];
+
+  function emojiBackground(emoji) {
+    var h = 0;
+    for (var i = 0; i < emoji.length; i++) h = (h * 31 + emoji.charCodeAt(i)) >>> 0;
+    return EMOJI_BG[h % EMOJI_BG.length];
+  }
+
+  function drawEmojiPng(emoji, size) {
+    var canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return "";
+    ctx.fillStyle = emojiBackground(emoji);
+    var r = Math.max(2, Math.round(size * 0.22));
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(0, 0, size, size, r);
+    } else {
+      ctx.moveTo(r, 0);
+      ctx.arcTo(size, 0, size, size, r);
+      ctx.arcTo(size, size, 0, size, r);
+      ctx.arcTo(0, size, 0, 0, r);
+      ctx.arcTo(0, 0, size, 0, r);
+      ctx.closePath();
+    }
+    ctx.fill();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = Math.round(size * 0.6) + 'px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+    ctx.fillText(emoji, size / 2, size * 0.53);
+    return canvas.toDataURL("image/png");
+  }
+
   function buildIcoFromFrames(frames) {
     var headerLen = 6 + 16 * frames.length;
     var total = headerLen;
@@ -1799,7 +1839,9 @@
       for (var i = 0; i < xml.length; i++) h = (h * 31 + xml.charCodeAt(i)) | 0;
       fbKey = "fb:" + h;
     }
-    return [label.trim(), avatarState, src, fbKey].join("|");
+    var emojiEl = anchorEl("avatarEmoji", card);
+    var emoji = emojiEl ? String(emojiEl.getAttribute("data-avatar") || emojiEl.textContent || "").trim() : "";
+    return [label.trim(), avatarState, src, fbKey, emoji].join("|");
   }
 
   function iconSnapshot() {
@@ -1818,14 +1860,8 @@
     var img = anchorEl("avatar", card);
     var main = anchorEl("sidebarCardMain", card);
     var label = main ? (main.getAttribute("aria-label") || "") : "";
-    function finish(sourceEl, sw, sh, sourceKind) {
-      var sizes = [16, 24, 32, 48, 64, 128, 256];
-      var frames = [];
-      for (var i = 0; i < sizes.length; i++) {
-        var url = drawAvatarPng(sourceEl, sw, sh, sizes[i]);
-        if (!url) { iconState.lastError = "canvas export failed"; return; }
-        frames.push({ size: sizes[i], bytes: iconBytesFromDataUrl(url) });
-      }
+    var iconSizes = [16, 24, 32, 48, 64, 128, 256];
+    function emitIcon(frames, sourceKind) {
       var ico = buildIcoFromFrames(frames);
       var sent = post({
         type: "window-icon-set",
@@ -1841,6 +1877,24 @@
       iconState.lastError = null;
       state.windowIcon = iconSnapshot();
     }
+    function finish(sourceEl, sw, sh, sourceKind) {
+      var frames = [];
+      for (var i = 0; i < iconSizes.length; i++) {
+        var url = drawAvatarPng(sourceEl, sw, sh, iconSizes[i]);
+        if (!url) { iconState.lastError = "canvas export failed"; return; }
+        frames.push({ size: iconSizes[i], bytes: iconBytesFromDataUrl(url) });
+      }
+      emitIcon(frames, sourceKind);
+    }
+    function finishEmoji(emoji) {
+      var frames = [];
+      for (var i = 0; i < iconSizes.length; i++) {
+        var url = drawEmojiPng(emoji, iconSizes[i]);
+        if (!url) { iconState.lastError = "emoji canvas export failed"; return; }
+        frames.push({ size: iconSizes[i], bytes: iconBytesFromDataUrl(url) });
+      }
+      emitIcon(frames, "emoji-fallback");
+    }
     if (img) {
       if (img.complete && img.naturalWidth > 0) {
         finish(img, img.naturalWidth, img.naturalHeight, "image");
@@ -1852,6 +1906,12 @@
       };
       img.addEventListener("load", retry, { once: true });
       img.addEventListener("error", retry, { once: true });
+      return;
+    }
+    var emojiEl = anchorEl("avatarEmoji", card);
+    var emoji = emojiEl ? String(emojiEl.getAttribute("data-avatar") || emojiEl.textContent || "").trim() : "";
+    if (emoji) {
+      finishEmoji(emoji);
       return;
     }
     var svg = anchorEl("avatarFallback", card);
@@ -7087,6 +7147,45 @@
     try {
       var pq = new URLSearchParams(location.search);
       if (HOST_OFFSCREEN && pq.get("ocPerfProbe") === "1") setTimeout(runPerfProbe, 2200);
+      if (HOST_OFFSCREEN && pq.get("ocEmojiIconCheck") === "1") {
+        setTimeout(function () {
+          try {
+            var emoji = pq.get("ocEmoji") || "🔧";
+            var url256 = drawEmojiPng(emoji, 256);
+            var url48 = drawEmojiPng(emoji, 48);
+            state.emojiIconCheck = {
+              emoji: emoji,
+              ok: !!(url256 && url48 && url256.indexOf("data:image/png") === 0 && url48.indexOf("data:image/png") === 0),
+              bytes256: url256.length,
+              png256: url256
+            };
+            var av = document.createElement("span");
+            av.className = "identity-avatar--agent is-fallback";
+            var fb = document.createElement("span");
+            fb.className = "identity-avatar__fallback";
+            var tx = document.createElement("span");
+            tx.className = "identity-avatar__text";
+            tx.setAttribute("data-avatar", emoji);
+            fb.appendChild(tx);
+            av.appendChild(fb);
+            var main = document.createElement("div");
+            main.className = "sidebar-agent-card__main";
+            main.setAttribute("aria-label", "emoji probe");
+            var mock = document.createElement("div");
+            mock.appendChild(av);
+            mock.appendChild(main);
+            document.body.appendChild(mock);
+            var before = iconState.sent;
+            sendAgentIcon(mock);
+            mock.remove();
+            state.emojiIconCheck.posted = iconState.sent > before;
+            state.emojiIconCheck.source = iconState.lastSource || "";
+            state.emojiIconCheck.iconError = iconState.lastError || null;
+          } catch (e) {
+            state.emojiIconCheck = { ok: false, error: String(e) };
+          }
+        }, 1200);
+      }
     } catch (e) {}
     setupGreetingSetting();
     setupPixelSetting();
