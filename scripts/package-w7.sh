@@ -37,6 +37,16 @@ OpenClaw Evolution 客户端 (portable)
 双击 openclaw-webview-host.exe 即可（便携客户端，无需命令行脚本）。
 启动后图标自动跟随本机智能体头像（首次启动尚无头像缓存时用 OpenClaw 标志）；如要固定标志，设置环境变量 OC_EVOLUTION_ICON_FOLLOW=0。
 
+首次运行提示（SmartScreen）
+---------------------------
+从网络下载的未签名 exe 可能弹出「Windows 已保护你的电脑 / Microsoft Defender SmartScreen 阻止了无法识别的应用启动」。
+这不是报毒，而是系统对「未知发布者」的提醒。任选一种方式处理：
+  1) 解压前：右键下载的 zip → 属性 → 勾选「解除锁定」→ 确定，再解压运行；
+  2) 已解压：右键 openclaw-webview-host.exe → 属性 → 勾选「解除锁定」，
+     或在 PowerShell 里执行：Get-ChildItem '解压目录' -Recurse | Unblock-File
+  3) 弹窗时：点「更多信息」→「仍要运行」。
+彻底不再弹出需要给 exe 做 Authenticode 代码签名（自签证书对他人无效）。
+
 连接你的 OpenClaw 网关
 ----------------------
 · 客户端会自适应每台机器的网关：
