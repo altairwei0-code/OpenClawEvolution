@@ -2,7 +2,7 @@ use anyhow::{anyhow, Result};
 use std::path::{Path, PathBuf};
 use url::Url;
 
-pub const REVISION: &str = "w7b-webview-91";
+pub const REVISION: &str = "w7b-webview-92";
 /// Data-pack baseline: the stock Control UI snapshot version this build ships with.
 pub const DATA_VERSION: &str = "2026.12.21";
 pub const DEFAULT_TITLE: &str = "OpenClaw Evolution";
