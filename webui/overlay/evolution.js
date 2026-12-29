@@ -17,6 +17,9 @@
   var PIXEL_ALWAYS_DEFAULT = __OC_EVOLUTION_PIXEL_ALWAYS__;
   // Offscreen/test isolation: ignore localStorage["oc.pixel"] overrides.
   var PIXEL_DEFAULTS_ONLY = __OC_EVOLUTION_PIXEL_DEFAULTS__;
+  // Offscreen regression hook: exercise decorHost() with a trailing tiny
+  // composer-shell clone (the chat route drops query params, so use an env flag).
+  var TEST_PIXEL_PICK = __OC_EVOLUTION_TEST_PIXEL_PICK__;
   // On by default: the window/tray/shortcut icon follows the active agent
   // avatar (the host falls back to the OpenClaw logo until one is cached).
   var ICON_FOLLOW = __OC_EVOLUTION_ICON_FOLLOW__;
@@ -727,6 +730,7 @@
       palm: palmSnapshot(),
       pixel: pixelSnapshot(),
       pixelMenuCheck: state.pixelMenuCheck || null,
+      pixelPickCheck: state.pixelPickCheck || null,
       pixelTrackCheck: state.pixelTrackCheck || null,
       emojiIconCheck: state.emojiIconCheck || null,
       agentSwitchCheck: state.agentSwitchCheck || null,
@@ -5814,9 +5818,19 @@
     if (draft && pixelVisibleRect(draft)) return draft;
     if (!pixelOn("always")) return null;
     var shells = anchorAll("composerShell");
+    // Control UI may keep one or more collapsed 64px composer shells ("mobile
+    // toolbar" clones) in the footer; DOM order between the real composer and
+    // those tiny clones flips across route transitions. Pick the widest visible
+    // shell instead of the last one so the scene cannot anchor to a clone
+    // (scale would collapse to 1 and pin the sprites to the bottom-left).
     var pick = null;
+    var pickW = 0;
     for (var i = 0; i < shells.length; i++) {
-      if (pixelVisibleRect(shells[i])) pick = shells[i];
+      var r = pixelVisibleRect(shells[i]);
+      if (r && r.width > pickW) {
+        pick = shells[i];
+        pickW = r.width;
+      }
     }
     return pick;
   }
@@ -6278,6 +6292,35 @@
             }, 450);
           } catch (e) { state.pixelTrackCheck = { error: String(e) }; }
         }, 4600);
+      }
+      // Self-check: Control UI can keep collapsed 64px composer shells in the
+      // footer (DOM order flips during route transitions). A tiny clone appended
+      // after the real composer must not pull the scene onto itself (that would
+      // collapse scale to 1 and pin the sprites to the bottom-left).
+      if (HOST_OFFSCREEN && (TEST_PIXEL_PICK || qs.get("ocPixelPickCheck") === "1")) {
+        setTimeout(function () {
+          try {
+            var foot = document.querySelector(".chat-footer") || document.body;
+            var f = document.getElementById("oc-pixel-fisher");
+            if (!f) { state.pixelPickCheck = { ok: false, reason: "no fisher" }; return; }
+            var r0 = f.getBoundingClientRect();
+            var s0 = f.getAttribute("data-oc-fisher-scale");
+            var fake = document.createElement("div");
+            fake.className = "agent-chat__composer-shell";
+            fake.style.cssText = "position:absolute;left:0;bottom:0;width:64px;height:88px;";
+            foot.appendChild(fake);
+            setTimeout(function () {
+              var r1 = f.getBoundingClientRect();
+              var s1 = f.getAttribute("data-oc-fisher-scale");
+              var stillThere = document.body.contains(fake);
+              fake.remove();
+              state.pixelPickCheck = {
+                ok: stillThere && Math.abs(r1.left - r0.left) < 2 && s1 === s0 && Number(s1) > 1,
+                left0: Math.round(r0.left), left1: Math.round(r1.left), s0: s0, s1: s1
+              };
+            }, 600);
+          } catch (e) { state.pixelPickCheck = { ok: false, error: String(e) }; }
+        }, 3800);
       }
       if (HOST_OFFSCREEN && qs.get("ocPixelMenuCheck") === "1") {
         setTimeout(function () {

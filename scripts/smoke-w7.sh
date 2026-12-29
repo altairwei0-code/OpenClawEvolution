@@ -43,6 +43,7 @@ run_case new "$BASE_URL/new?ocPixelDefaults=1" "" ""
 run_case menu "$BASE_URL/new?ocPixelMenuCheck=1&ocPixelDefaults=1" "" ""
 run_case settings "$BASE_URL/settings/appearance?ocPixelCheck=1&ocPixelDefaults=1" "" ""
 run_case chat "$BASE_URL${CHAT_PATH}" "OC_EVOLUTION_PIXEL_ALWAYS;OC_EVOLUTION_PIXEL_DEFAULTS" "1;1"
+run_case pick "$BASE_URL${CHAT_PATH}" "OC_EVOLUTION_PIXEL_ALWAYS;OC_EVOLUTION_PIXEL_DEFAULTS;OC_EVOLUTION_TEST_PIXEL_PICK" "1;1;1"
 run_case palmoff "$BASE_URL/new?ocPixelDefaults=1" "OC_EVOLUTION_PALM" "0"
 run_case setup "$DEAD_URL" "" "" 6000
 SETTLE=8200 run_case track "$BASE_URL/new?ocPixelTrackCheck=1&ocPixelDefaults=1" "" ""
@@ -123,6 +124,13 @@ if c:
     need(bool(fr) and bool(hr) and fr.get('top', 0) + fr.get('h', 0) == hr.get('top', 0) + 15,
          'chat: fisher bottom=' + str(fr.get('top', 0) + fr.get('h', 0)) + ' hostTop=' + str(hr.get('top')))
     need_anchors(pg, 'chat')
+
+p = load('pick')
+if p:
+    pg = p.get('page') or {}
+    pk = pg.get('pixelPickCheck') or {}
+    need(p.get('errors') == [], 'pick: errors=' + str(p.get('errors')))
+    need(pk.get('ok') is True, 'pick: tiny clone pulled the scene: ' + str(pk))
 
 p = load('palmoff')
 if p:
