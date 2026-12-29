@@ -17,6 +17,8 @@
   var PIXEL_ALWAYS_DEFAULT = __OC_EVOLUTION_PIXEL_ALWAYS__;
   // Offscreen/test isolation: ignore localStorage["oc.pixel"] overrides.
   var PIXEL_DEFAULTS_ONLY = __OC_EVOLUTION_PIXEL_DEFAULTS__;
+  // Offscreen/test isolation: ignore localStorage["oc.fx"] overrides.
+  var FX_DEFAULTS_ONLY = __OC_EVOLUTION_FX_DEFAULTS__;
   // Offscreen regression hook: exercise decorHost() with a trailing tiny
   // composer-shell clone (the chat route drops query params, so use an env flag).
   var TEST_PIXEL_PICK = __OC_EVOLUTION_TEST_PIXEL_PICK__;
@@ -249,6 +251,50 @@
   I18N.en["set.update.done.data"] = "Data pack updated, reloading the UI…";
   I18N.en["set.update.done.app"] = "New client downloaded, restarting to install…";
   I18N.en["set.update.failed"] = "Update failed: {err}";
+  I18N.zh["set.fx.head"] = "光效与动效";
+  I18N.zh["set.fx.desc"] = "为 OCE 界面加一层轻量的光效与微交互：输入框聚焦光晕、按钮悬停发光、主题色环境光，以及按钮按压、开关回弹、侧栏滑动等反馈。开关即时生效；系统开启「减少动态效果」时动画自动关闭。";
+  I18N.zh["set.fx.glow"] = "主题光效";
+  I18N.zh["set.fx.glow.desc"] = "输入框聚焦时的外发光、发送 / 主按钮悬停光晕、选中项与开关的 accent 光边。";
+  I18N.zh["set.fx.ambient"] = "环境光晕";
+  I18N.zh["set.fx.ambient.desc"] = "主背景上的熔岩灯式主题色光球：几团大而柔和的模糊光晕铺在背后，深浅主题自动适配，不影响正文读取。";
+  I18N.zh["set.fx.lava"] = "动态背景（熔岩灯）";
+  I18N.zh["set.fx.lava.desc"] = "让主题色光球像熔岩灯一样缓慢漂移、聚散；关闭后光球停在原地。需开启环境光晕；系统「减少动态效果」下不播放。";
+  I18N.zh["set.fx.motion"] = "微交互动画";
+  I18N.zh["set.fx.motion.desc"] = "按钮悬停上浮 / 按下回缩、开关拨动回弹、侧栏会话悬停滑动等细小过渡反馈。";
+  I18N.zh["set.fx.reset"] = "恢复默认";
+  I18N.zh["set.fx.reset.desc"] = "清空本段开关的覆盖值，恢复为默认（光效、环境光、微交互全开）。";
+  I18N.zh["set.fx.reset.btn"] = "恢复默认";
+  I18N.en["set.fx.head"] = "Glow & motion";
+  I18N.en["set.fx.desc"] = "A light layer of glow and micro-interactions for the OCE UI: composer focus halo, button hover glow, theme-colored ambient light, plus press / hover feedback, toggle spring and sidebar slide. Switches apply instantly; motion turns off automatically when the system asks for reduced motion.";
+  I18N.en["set.fx.glow"] = "Accent glow";
+  I18N.en["set.fx.glow.desc"] = "Outer glow on the focused composer, hover glow on send / primary buttons, accent glow on selected items and switches.";
+  I18N.en["set.fx.ambient"] = "Ambient light";
+  I18N.en["set.fx.ambient.desc"] = "Lava-lamp style theme-colored light blobs behind the page: a few large, soft, blurred glows that adapt to dark and light themes and stay clear of body text.";
+  I18N.en["set.fx.lava"] = "Animated background (lava lamp)";
+  I18N.en["set.fx.lava.desc"] = "Let the theme-colored blobs drift, merge and separate like a lava lamp; when off they stay still. Requires Ambient light; paused under reduced motion.";
+  I18N.en["set.fx.motion"] = "Micro-interactions";
+  I18N.en["set.fx.motion.desc"] = "Button hover lift / press squish, toggle spring, sidebar row hover slide and other small transition feedback.";
+  I18N.en["set.fx.reset"] = "Reset to defaults";
+  I18N.en["set.fx.reset.desc"] = "Clear overrides from this section and restore defaults (glow, ambient light and micro-interactions all on).";
+  I18N.en["set.fx.reset.btn"] = "Reset";
+  I18N.zh["pv.pixel.off"] = "当前页面没有显示这个像素组件，先打开对应开关。";
+  I18N.zh["pv.glow.note"] = "用的是界面自身的发光规则，实际效果如下。";
+  I18N.zh["pv.motion.btn"] = "悬停 / 按下试试";
+  I18N.zh["pv.motion.note"] = "把鼠标移上来：按钮会上浮、按下回缩，开关也会回弹。";
+  I18N.zh["pv.theme.greet"] = "晚上好，未华。今天想聊点什么？";
+  I18N.zh["pv.theme.card"] = "新的会话 · 今日待办 3 项";
+  I18N.zh["pv.theme.send"] = "发送";
+  I18N.zh["pv.theme.cancel"] = "取消";
+  I18N.zh["pv.window.note"] = "仅示意顶栏按钮位置，实际窗口无边框。";
+  I18N.en["pv.pixel.off"] = "This pixel component is not shown on this page; turn its switch on first.";
+  I18N.en["pv.glow.note"] = "Uses the app's own glow rules — live preview below.";
+  I18N.en["pv.motion.btn"] = "Hover / press me";
+  I18N.en["pv.motion.note"] = "Move the pointer in: buttons lift and squish, the switch springs.";
+  I18N.en["pv.theme.greet"] = "Good evening. What shall we work on?";
+  I18N.en["pv.theme.card"] = "New session · 3 todos today";
+  I18N.en["pv.theme.send"] = "Send";
+  I18N.en["pv.theme.cancel"] = "Cancel";
+  I18N.en["pv.window.note"] = "Only illustrates the controls position; the real window is frameless.";
   var localeState = { tag: "zh", source: "default" };
 
   function normalizeLocale(value) {
@@ -713,6 +759,7 @@
       windowChrome: chromeSnapshot(),
       chromeSelfCheck: state.chromeSelfCheck,
       settingSelfCheck: state.settingSelfCheck,
+      previewCheck: state.previewCheck || null,
       themeBubbleSelfCheck: themeBubbleSelfCheck(),
       themeCodeSelfCheck: themeCodeSelfCheck(),
       windowIcon: iconSnapshot(),
@@ -1051,13 +1098,13 @@
     section.innerHTML =
       '<div class="settings-section__header"><h2 class="settings-section__heading">' + usageEsc(tr("set.win.head")) + '</h2></div>' +
       '<p class="settings-section__desc">' + usageEsc(tr("set.win.desc")) + '</p>' +
-      '<div class="settings-group"><div class="settings-row settings-row--stacked-on-narrow">' +
+      '<div class="settings-group"><div class="settings-row settings-row--stacked-on-narrow" data-oc-preview="window" data-oc-preview-arg="auto">' +
       '<div class="settings-row__text"><span class="settings-row__title">' + usageEsc(tr("set.win.layout")) + '</span>' +
       '<span class="settings-row__desc">' + usageEsc(tr("set.win.layout.desc")) + '</span></div>' +
       '<div class="settings-row__control"><div role="radiogroup" aria-orientation="horizontal" class="settings-segmented" aria-label="' + usageEsc(tr("set.win.layout")) + '">' +
-      '<button type="button" class="settings-segmented__btn" data-oc-layout-choice="auto">' + usageEsc(tr("set.win.auto")) + '</button>' +
-      '<button type="button" class="settings-segmented__btn" data-oc-layout-choice="windows">Windows</button>' +
-      '<button type="button" class="settings-segmented__btn" data-oc-layout-choice="mac">macOS</button>' +
+      '<button type="button" class="settings-segmented__btn" data-oc-layout-choice="auto" data-oc-preview="window" data-oc-preview-arg="auto">' + usageEsc(tr("set.win.auto")) + '</button>' +
+      '<button type="button" class="settings-segmented__btn" data-oc-layout-choice="windows" data-oc-preview="window" data-oc-preview-arg="windows">Windows</button>' +
+      '<button type="button" class="settings-segmented__btn" data-oc-layout-choice="mac" data-oc-preview="window" data-oc-preview-arg="mac">macOS</button>' +
       '</div></div></div></div>';
     return section;
   }
@@ -1708,18 +1755,18 @@
     section.innerHTML =
       '<div class="settings-section__header"><h2 class="settings-section__heading">' + usageEsc(tr("set.splash.head")) + '</h2></div>' +
       '<p class="settings-section__desc">' + usageEsc(tr("set.splash.desc")) + '</p>' +
-      '<div class="settings-group"><div class="settings-row settings-row--toggle">' +
+      '<div class="settings-group"><div class="settings-row settings-row--toggle" data-oc-preview="splash" data-oc-preview-arg="auto">' +
       '<div class="settings-row__text"><span class="settings-row__title">' + usageEsc(tr("set.splash.show")) + '</span>' +
       '<span class="settings-row__desc" data-oc-splash-info>' + usageEsc(tr("set.splash.info.loading")) + '</span></div>' +
       '<div class="settings-row__control"><label class="settings-toggle"><input class="settings-toggle__input" type="checkbox" role="switch" aria-label="' + usageEsc(tr("set.splash.show")) + '" data-oc-splash-toggle><span class="settings-toggle__control" aria-hidden="true"></span></label></div>' +
-      '</div><div class="settings-row settings-row--stacked-on-narrow">' +
+      '</div><div class="settings-row settings-row--stacked-on-narrow" data-oc-preview="splash" data-oc-preview-arg="auto">' +
       '<div class="settings-row__text"><span class="settings-row__title">' + usageEsc(tr("set.splash.color")) + '</span>' +
       '<span class="settings-row__desc">' + usageEsc(tr("set.splash.color.desc")) + '</span></div>' +
       '<div class="settings-row__control"><div role="radiogroup" aria-orientation="horizontal" class="settings-segmented" aria-label="' + usageEsc(tr("set.splash.color")) + '">' +
-      '<button type="button" class="settings-segmented__btn" data-oc-splash-theme="auto">' + usageEsc(tr("set.splash.auto")) + '</button>' +
-      '<button type="button" class="settings-segmented__btn" data-oc-splash-theme="dark">' + usageEsc(tr("set.splash.dark")) + '</button>' +
-      '<button type="button" class="settings-segmented__btn" data-oc-splash-theme="light">' + usageEsc(tr("set.splash.light")) + '</button>' +
-      '</div></div></div><div class="settings-row">' +
+      '<button type="button" class="settings-segmented__btn" data-oc-splash-theme="auto" data-oc-preview="splash" data-oc-preview-arg="auto">' + usageEsc(tr("set.splash.auto")) + '</button>' +
+      '<button type="button" class="settings-segmented__btn" data-oc-splash-theme="dark" data-oc-preview="splash" data-oc-preview-arg="dark">' + usageEsc(tr("set.splash.dark")) + '</button>' +
+      '<button type="button" class="settings-segmented__btn" data-oc-splash-theme="light" data-oc-preview="splash" data-oc-preview-arg="light">' + usageEsc(tr("set.splash.light")) + '</button>' +
+      '</div></div></div><div class="settings-row" data-oc-preview="splash" data-oc-preview-arg="auto">' +
       '<div class="settings-row__text"><span class="settings-row__title">' + usageEsc(tr("set.splash.preview")) + '</span>' +
       '<span class="settings-row__desc">' + usageEsc(tr("set.splash.preview.desc")) + '</span></div>' +
       '<div class="settings-row__control"><button type="button" class="btn btn--sm" data-oc-splash-preview>' + usageEsc(tr("set.splash.preview.btn")) + '</button></div>' +
@@ -2976,14 +3023,14 @@
       '<span class="settings-row__desc">' + usageEsc(tr("set.theme.current", { name: document.documentElement.getAttribute("data-theme-id") || "Claw" })) + '</span></div>' +
       '<div class="settings-row__control"><a class="btn btn--sm" href="/settings/appearance" data-oc-evolution-native-link>' + usageEsc(tr("set.theme.open")) + '</a></div>' +
       '</div></div>' +
-      '<div class="settings-group"><div class="settings-row settings-row--stacked-on-narrow">' +
+      '<div class="settings-group"><div class="settings-row settings-row--stacked-on-narrow" data-oc-preview="theme" data-oc-preview-arg="auto">' +
       '<div class="settings-row__text"><span class="settings-row__title">' + usageEsc(tr("set.theme.oc")) + '</span>' +
       '<span class="settings-row__desc">' + usageEsc(tr("set.theme.oc.desc")) + '</span></div>' +
       '<div class="settings-row__control"><div role="radiogroup" aria-orientation="horizontal" class="settings-segmented" aria-label="' + usageEsc(tr("set.theme.oc")) + '">' +
-      '<button type="button" class="settings-segmented__btn" data-oc-theme-choice="auto">' + usageEsc(tr("set.theme.auto")) + '</button>' +
-      '<button type="button" class="settings-segmented__btn" data-oc-theme-choice="codex">codex</button>' +
-      '<button type="button" class="settings-segmented__btn" data-oc-theme-choice="claude">claude</button>' +
-      '<button type="button" class="settings-segmented__btn" data-oc-theme-choice="antigravity">antigravity</button>' +
+      '<button type="button" class="settings-segmented__btn" data-oc-theme-choice="auto" data-oc-preview="theme" data-oc-preview-arg="auto">' + usageEsc(tr("set.theme.auto")) + '</button>' +
+      '<button type="button" class="settings-segmented__btn" data-oc-theme-choice="codex" data-oc-preview="theme" data-oc-preview-arg="codex">codex</button>' +
+      '<button type="button" class="settings-segmented__btn" data-oc-theme-choice="claude" data-oc-preview="theme" data-oc-preview-arg="claude">claude</button>' +
+      '<button type="button" class="settings-segmented__btn" data-oc-theme-choice="antigravity" data-oc-preview="theme" data-oc-preview-arg="antigravity">antigravity</button>' +
       '</div></div></div></div>';
     syncThemeChoiceSection();
     return section;
@@ -3590,6 +3637,7 @@
     settingsPage.appendChild(buildLanguageSection());
     settingsPage.appendChild(buildGreetingSection());
     settingsPage.appendChild(buildPixelSection());
+    settingsPage.appendChild(buildFxSection());
     settingsPage.appendChild(buildThemeSection());
     settingsPage.appendChild(buildUpdateSection());
     settingsPage.appendChild(buildAboutSection());
@@ -3689,6 +3737,7 @@
     syncQuotaSection();
     syncLanguageSection();
     syncGreetingSection();
+    syncFxSection();
     if (!usageState.loadedAt && !usageState.loading) loadUsageData();
     var themeCurrent = page.querySelector("#settings-evolution-themes .settings-row__desc");
     if (themeCurrent) {
@@ -3861,6 +3910,61 @@
           }
         }
       } catch (e) { out.pixelToggleCheck = { error: String(e) }; }
+      out.fxSection = !!document.getElementById("settings-evolution-fx");
+      var fsec = document.getElementById("settings-evolution-fx");
+      out.fxRows = fsec ? fsec.querySelectorAll("[data-oc-fx-toggle]").length : 0;
+      out.fx = fxSnapshot();
+      try {
+        if (sessionStorage.getItem("oc.fxCheck") === "1") {
+          sessionStorage.removeItem("oc.fxCheck");
+          var fs = document.getElementById("settings-evolution-fx");
+          var gt = fs && fs.querySelector('[data-oc-fx-toggle="glow"]');
+          if (gt) {
+            var fxBaseline = null;
+            try { fxBaseline = localStorage.getItem("oc.fx"); } catch (e0) {}
+            var fxDefaultsFlag = FX_DEFAULTS_ONLY;
+            FX_DEFAULTS_ONLY = false;
+            writeFxPref("glow", true);
+            applyFxPrefs();
+            syncFxSection();
+            var fxBefore = fxPrefs();
+            if (gt.checked) { gt.checked = false; gt.dispatchEvent(new Event("change", { bubbles: true })); }
+            var fxOffStored = localStorage.getItem("oc.fx");
+            var fxOffPrefs = fxPrefs();
+            var fxOffAttr = document.documentElement.getAttribute("data-oc-fx-glow");
+            gt.checked = true; gt.dispatchEvent(new Event("change", { bubbles: true }));
+            var fxOnAttr = document.documentElement.getAttribute("data-oc-fx-glow");
+            var fxRestored = fxPrefs();
+            writeFxPref("ambient", false);
+            var frbtn = fs.querySelector("[data-oc-fx-reset]");
+            if (frbtn) frbtn.click();
+            out.fxResetCheck = { stored: localStorage.getItem("oc.fx"), prefs: fxPrefs(), button: !!frbtn, glowAttr: document.documentElement.getAttribute("data-oc-fx-glow"), ambientAttr: document.documentElement.getAttribute("data-oc-fx-ambient") };
+            // 自检不改用户偏好：恢复测试前的 oc.fx 快照
+            try { if (fxBaseline === null) localStorage.removeItem("oc.fx"); else localStorage.setItem("oc.fx", fxBaseline); } catch (e1) {}
+            FX_DEFAULTS_ONLY = fxDefaultsFlag;
+            fxPrefsCache = null;
+            applyFxPrefs();
+            syncFxSection();
+            out.fxToggleCheck = { baseline: fxBaseline, before: fxBefore, offStored: fxOffStored, offPrefs: fxOffPrefs, offAttr: fxOffAttr, onAttr: fxOnAttr, restored: fxRestored, storedAfter: localStorage.getItem("oc.fx") };
+          }
+        }
+      } catch (e) { out.fxToggleCheck = { error: String(e) }; }
+      try {
+        var fxShell = document.querySelector(".shell");
+        var fxToggle = fsec && fsec.querySelector('[data-oc-fx-toggle="glow"]');
+        var fxCtl = fxToggle && fxToggle.nextElementSibling;
+        var fxBtn = document.querySelector(".settings-segmented__btn");
+        var fxLava = document.getElementById("oc-fx-lava");
+        var fxBlob = fxLava && fxLava.querySelector(".oc-lava-blob");
+        out.fxComputed = {
+          shellIsolation: !!(fxShell && getComputedStyle(fxShell).isolation === "isolate"),
+          lavaLayer: !!(fxLava && fxLava.parentNode === fxShell && fxLava.querySelectorAll(".oc-lava-blob").length === 5),
+          lavaOpacity: fxLava ? getComputedStyle(fxLava).opacity : null,
+          lavaAnim: !!(fxBlob && getComputedStyle(fxBlob).animationName.indexOf("oc-lava") >= 0),
+          toggleShadow: !!(fxCtl && getComputedStyle(fxCtl).boxShadow !== "none"),
+          btnTransformTransition: !!(fxBtn && getComputedStyle(fxBtn).transitionProperty.indexOf("transform") >= 0)
+        };
+      } catch (e) { out.fxComputed = { error: String(e) }; }
       try { out.greetingPrefs = { customName: readGreetingCustomName(), birthday: readGreetingBirthday() }; } catch (e) {}
       try {
         if (HOST_OFFSCREEN && sessionStorage.getItem("oc.greetFormCheck") === "1") {
@@ -6173,6 +6277,554 @@
     startPixelTracker();
     state.pixel = pixelSnapshot();
   }
+
+  // ===== Glow & motion preferences (settings page toggles) =====
+  // localStorage["oc.fx"] stores only overrides over the defaults (all on).
+  // Offscreen/test isolation: FX_DEFAULTS_ONLY or ?ocFxDefaults=1 ignores
+  // the user's saved prefs so regressions are deterministic.
+  var FX_KEYS = ["glow", "ambient", "lava", "motion"];
+  var fxPrefsCache = null;
+  function fxDefaults() {
+    return { glow: true, ambient: true, lava: true, motion: true };
+  }
+  function fxPrefs() {
+    if (fxPrefsCache) return fxPrefsCache;
+    var out = fxDefaults();
+    if (FX_DEFAULTS_ONLY || (HOST_OFFSCREEN && String(location.search || "").indexOf("ocFxDefaults=1") >= 0)) {
+      fxPrefsCache = out;
+      return fxPrefsCache;
+    }
+    try {
+      var raw = JSON.parse(localStorage.getItem("oc.fx") || "null");
+      if (raw && typeof raw === "object") {
+        for (var i = 0; i < FX_KEYS.length; i++) {
+          var k = FX_KEYS[i];
+          if (typeof raw[k] === "boolean") out[k] = raw[k];
+        }
+      }
+    } catch (e) {}
+    fxPrefsCache = out;
+    return fxPrefsCache;
+  }
+  function fxOn(name) { return !!fxPrefs()[name]; }
+  function writeFxPref(name, value) {
+    var d = fxDefaults();
+    var stored = {};
+    try {
+      var raw = JSON.parse(localStorage.getItem("oc.fx") || "null");
+      if (raw && typeof raw === "object") stored = raw;
+    } catch (e) {}
+    if (!!value === !!d[name]) delete stored[name];
+    else stored[name] = !!value;
+    try {
+      if (Object.keys(stored).length) localStorage.setItem("oc.fx", JSON.stringify(stored));
+      else localStorage.removeItem("oc.fx");
+    } catch (e) {}
+    fxPrefsCache = null;
+  }
+  function fxReducedMotion() {
+    try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
+    catch (e) { return false; }
+  }
+  function fxSnapshot() {
+    var rootEl = document.documentElement;
+    return {
+      prefs: fxPrefs(),
+      defaults: fxDefaults(),
+      attrs: {
+        glow: rootEl.getAttribute("data-oc-fx-glow"),
+        ambient: rootEl.getAttribute("data-oc-fx-ambient"),
+        lava: rootEl.getAttribute("data-oc-fx-lava"),
+        motion: rootEl.getAttribute("data-oc-fx-motion")
+      },
+      reducedMotion: fxReducedMotion(),
+      style: !!document.getElementById("oc-fx-style")
+    };
+  }
+  function ensureFxStyle() {
+    if (document.getElementById("oc-fx-style")) return;
+    var st = document.createElement("style");
+    st.id = "oc-fx-style";
+    st.textContent = [
+      /* ---- Glow: theme-accent light on focus / hover / selected states ---- */
+      "html[data-oc-fx-glow='1'] .agent-chat__input:has(textarea:focus,input:focus,[contenteditable]:focus){border-color:color-mix(in srgb,var(--accent) 40%,var(--chat-composer-hairline,var(--border)));box-shadow:0 4px 16px #0000000d,0 0 0 1px color-mix(in srgb,var(--accent) 42%,transparent),0 0 26px -8px color-mix(in srgb,var(--accent) 62%,transparent)}",
+      "html[data-oc-fx-glow='1'] .chat-send-btn:not(:disabled):hover{box-shadow:0 1px 3px var(--accent-subtle),0 0 18px -4px color-mix(in srgb,var(--accent) 65%,transparent)}",
+      "html[data-oc-fx-glow='1']:not([data-theme='dark']):not([data-theme-mode='dark']) .agent-chat__input:has(textarea:focus,input:focus,[contenteditable]:focus){border-color:color-mix(in srgb,var(--accent) 46%,var(--chat-composer-hairline,var(--border)));box-shadow:0 4px 16px #0000000f,0 0 0 1px color-mix(in srgb,var(--accent) 48%,transparent),0 0 26px -8px color-mix(in srgb,var(--accent) 66%,transparent)}",
+      "html[data-oc-fx-glow='1']:is([data-theme='dark'],[data-theme-mode='dark']) .btn:not(:disabled):hover{box-shadow:0 0 16px -4px color-mix(in srgb,var(--accent) 48%,transparent)}",
+      "html[data-oc-fx-glow='1']:is([data-theme='dark'],[data-theme-mode='dark']) .btn.primary:not(:disabled):hover{box-shadow:0 0 22px -4px color-mix(in srgb,var(--accent) 62%,transparent),0 8px 24px -10px color-mix(in srgb,var(--accent) 72%,transparent)}",
+      "html[data-oc-fx-glow='1']:is([data-theme='dark'],[data-theme-mode='dark']) .chat-send-btn:not(:disabled):hover{box-shadow:0 0 18px -2px color-mix(in srgb,var(--accent) 62%,transparent),0 4px 12px -4px color-mix(in srgb,var(--accent) 48%,transparent)}",
+      "html[data-oc-fx-glow='1']:is([data-theme='dark'],[data-theme-mode='dark']) .settings-toggle__input:checked+.settings-toggle__control{box-shadow:0 0 16px -2px color-mix(in srgb,var(--accent) 58%,transparent)}",
+      "html[data-oc-fx-glow='1']:is([data-theme='dark'],[data-theme-mode='dark']) .settings-segmented>.settings-segmented__btn--active,html[data-oc-fx-glow='1']:is([data-theme='dark'],[data-theme-mode='dark']) .settings-segmented>.settings-segmented__btn:has(>input:checked){box-shadow:var(--shadow-sm),0 0 18px -2px color-mix(in srgb,var(--accent) 52%,transparent)}",
+      "html[data-oc-fx-glow='1'] .btn.primary:not(:disabled):hover{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent),0 6px 20px -8px color-mix(in srgb,var(--accent) 70%,transparent)}",
+      "html[data-oc-fx-glow='1'] .settings-toggle__input:checked+.settings-toggle__control{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 28%,transparent),0 0 14px -3px color-mix(in srgb,var(--accent) 60%,transparent)}",
+      "html[data-oc-fx-glow='1'] .settings-segmented>.settings-segmented__btn--active,html[data-oc-fx-glow='1'] .settings-segmented>.settings-segmented__btn:has(>input:checked){box-shadow:var(--shadow-sm),0 0 16px -5px color-mix(in srgb,var(--accent) 55%,transparent)}",
+      /* ---- Ambient: lava-lamp blobs behind the shell content ---- */
+      "html[data-oc-fx-ambient='1'] .shell{isolation:isolate}",
+      "#oc-fx-lava{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .4s ease}",
+      "html[data-oc-fx-ambient='1'] #oc-fx-lava{opacity:.34}",
+      "html[data-oc-fx-ambient='1']:is([data-theme='dark'],[data-theme-mode='dark']) #oc-fx-lava{opacity:.56}",
+      "html[data-oc-fx-ambient='1'] .chat-main__conversation:before{background:none}",
+      /* Acrylic sidebar: translucent gradient + blur over the lava layer */
+      "html[data-oc-fx-ambient='1'] .shell-nav{background:transparent;border-image:none;border-inline-end:0}",
+      "html[data-oc-fx-ambient='1'] .shell-nav::before{content:\"\";position:absolute;inset:0;z-index:-2;pointer-events:none;background:color-mix(in srgb,var(--sidebar-rail-surface,var(--sidebar-bg,var(--bg))) 66%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);-webkit-mask-image:linear-gradient(90deg,#000 0%,#000 66%,rgba(0,0,0,.5) 86%,transparent 100%);mask-image:linear-gradient(90deg,#000 0%,#000 66%,rgba(0,0,0,.5) 86%,transparent 100%)}",
+      "html[data-oc-fx-ambient='1'] .shell-nav :is(.sidebar,.settings-sidebar,.sidebar-shell,.sidebar-rail,.sidebar-region__primary,.sidebar-region__header,[data-region-header=side],.sidebar-shell__footer,.sidebar-shell__connection,.sidebar-column__divider){background:transparent}",
+      "html[data-oc-fx-ambient='1'] .sidebar-column__divider{background:transparent !important;background-image:none !important}",
+      "html[data-oc-fx-ambient='1'] resizable-divider:not(:hover):not(.dragging):not(:focus-visible):after{background:transparent}",
+      "html[data-oc-fx-ambient='1'] .sidebar-region--right{position:relative;isolation:isolate;background:transparent;border-image:none}",
+      "html[data-oc-fx-ambient='1'] .sidebar-region--right::before{content:\"\";position:absolute;inset:0;z-index:-2;pointer-events:none;background:color-mix(in srgb,var(--sidebar-rail-surface,var(--sidebar-bg,var(--bg))) 66%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);-webkit-mask-image:linear-gradient(270deg,#000 0%,#000 66%,rgba(0,0,0,.5) 86%,transparent 100%);mask-image:linear-gradient(270deg,#000 0%,#000 66%,rgba(0,0,0,.5) 86%,transparent 100%)}",
+      "html[data-oc-fx-ambient='1'] .sidebar-region--right :is(.sidebar-region__primary,.sidebar-region__header,.side-panel,.side-panel__header,.side-panel__panel,.side-panel__empty-body,.sidebar-column__divider){background:transparent}",
+      "#oc-fx-lava .oc-lava-blob{position:absolute;border-radius:50%;filter:blur(64px);will-change:transform;background:color-mix(in srgb,var(--accent) 55%,transparent)}",
+      "#oc-fx-lava .oc-lava-blob--1{width:52vmax;height:52vmax;left:-14vmax;top:-16vmax}",
+      "#oc-fx-lava .oc-lava-blob--2{width:48vmax;height:48vmax;right:-16vmax;bottom:-18vmax}",
+      "#oc-fx-lava .oc-lava-blob--3{width:34vmax;height:34vmax;left:24%;top:8%;opacity:.7}",
+      "#oc-fx-lava .oc-lava-blob--4{width:38vmax;height:38vmax;left:12%;bottom:-12vmax;opacity:.65}",
+      "#oc-fx-lava .oc-lava-blob--5{width:28vmax;height:28vmax;right:16%;top:34%;opacity:.55}",
+      "@keyframes oc-lava-a{0%,100%{transform:translate3d(0,0,0) scale(1)}35%{transform:translate3d(18vmax,-12vmax,0) scale(1.15)}70%{transform:translate3d(-6vmax,16vmax,0) scale(.9)}}",
+      "@keyframes oc-lava-b{0%,100%{transform:translate3d(0,0,0) scale(1)}40%{transform:translate3d(-16vmax,-22vmax,0) scale(1.2)}75%{transform:translate3d(-4vmax,10vmax,0) scale(.88)}}",
+      "@keyframes oc-lava-c{0%,100%{transform:translate3d(0,0,0) scale(1)}45%{transform:translate3d(-14vmax,16vmax,0) scale(1.22)}80%{transform:translate3d(12vmax,6vmax,0) scale(.85)}}",
+      "@keyframes oc-lava-d{0%,100%{transform:translate3d(0,0,0) scale(1)}35%{transform:translate3d(14vmax,-20vmax,0) scale(1.15)}70%{transform:translate3d(22vmax,-4vmax,0) scale(.9)}}",
+      "@keyframes oc-lava-e{0%,100%{transform:translate3d(0,0,0) scale(1)}45%{transform:translate3d(-18vmax,-14vmax,0) scale(1.25)}75%{transform:translate3d(-6vmax,14vmax,0) scale(.86)}}",
+      /* ---- Micro-interactions: only when the system allows motion ---- */
+      "@media (prefers-reduced-motion: no-preference){",
+      "html[data-oc-fx-motion='1'] .btn{transition:border-color var(--duration-fast) var(--ease-out),background var(--duration-fast) var(--ease-out),box-shadow var(--duration-fast) var(--ease-out),transform 140ms cubic-bezier(.2,.8,.2,1)}",
+      "html[data-oc-fx-motion='1'] .btn:not(.btn--icon):not(:disabled):hover{transform:translateY(-1px)}",
+      "html[data-oc-fx-motion='1'] .btn:not(:disabled):active{transform:translateY(0) scale(.97)}",
+      "html[data-oc-fx-motion='1'] .chat-send-btn{transition:background var(--duration-fast) ease,color var(--duration-fast) ease,box-shadow var(--duration-fast) ease,opacity var(--duration-fast) ease,transform 140ms cubic-bezier(.2,.8,.2,1)}",
+      "html[data-oc-fx-motion='1'] .chat-send-btn:not(:disabled):hover{transform:translateY(-1px) scale(1.03)}",
+      "html[data-oc-fx-motion='1'] .chat-send-btn:not(:disabled):active{transform:translateY(0) scale(.94)}",
+      "html[data-oc-fx-motion='1'] .settings-segmented>.settings-segmented__btn{transition:color var(--duration-normal) var(--ease-out),background var(--duration-normal) var(--ease-out),box-shadow var(--duration-normal) var(--ease-out),transform 140ms cubic-bezier(.2,.8,.2,1)}",
+      "html[data-oc-fx-motion='1'] .settings-segmented>.settings-segmented__btn:not(:disabled):active{transform:scale(.97)}",
+      "html[data-oc-fx-motion='1'] .settings-toggle__control:before{transition:transform 200ms cubic-bezier(.34,1.56,.64,1)}",
+      "html[data-oc-fx-motion='1'] .sidebar-recent-session{transition:background var(--duration-fast) ease,transform 160ms cubic-bezier(.2,.8,.2,1)}",
+      "html[data-oc-fx-motion='1'] .sidebar-recent-session:hover{transform:translateX(2px)}",
+      "html[data-oc-fx-motion='1'] .sidebar-recent-session:active{transform:translateX(2px) scale(.99)}",
+      "html[data-oc-fx-ambient='1'][data-oc-fx-lava='1'] #oc-fx-lava .oc-lava-blob--1{animation:oc-lava-a 26s ease-in-out -6s infinite}",
+      "html[data-oc-fx-ambient='1'][data-oc-fx-lava='1'] #oc-fx-lava .oc-lava-blob--2{animation:oc-lava-b 32s ease-in-out -14s infinite}",
+      "html[data-oc-fx-ambient='1'][data-oc-fx-lava='1'] #oc-fx-lava .oc-lava-blob--3{animation:oc-lava-c 22s ease-in-out -9s infinite}",
+      "html[data-oc-fx-ambient='1'][data-oc-fx-lava='1'] #oc-fx-lava .oc-lava-blob--4{animation:oc-lava-d 30s ease-in-out -18s infinite}",
+      "html[data-oc-fx-ambient='1'][data-oc-fx-lava='1'] #oc-fx-lava .oc-lava-blob--5{animation:oc-lava-e 24s ease-in-out -11s infinite}",
+      "html[data-oc-anim='paused'] #oc-fx-lava .oc-lava-blob{animation-play-state:paused}",
+      "}",
+      "html[data-oc-sb-hide] ::-webkit-scrollbar-thumb{background-color:transparent !important}",
+      "html[data-oc-sb-hide] [data-oc-sb-show]::-webkit-scrollbar-thumb{background-color:var(--scrollbar-thumb-near) !important}",
+      "html[data-oc-sb-hide] [data-oc-sb-show]::-webkit-scrollbar-thumb:active{background-color:var(--scrollbar-thumb-hover) !important}",
+      /* Hover preview panel for appearance settings */
+      "#oc-preview-panel{position:fixed;z-index:2147483100;width:300px;max-width:calc(100vw - 24px);padding:12px;border-radius:14px;background:var(--popover,var(--card,#1c1c1f));color:var(--text,#e8e8ea);border:1px solid var(--border,#333);box-shadow:0 16px 40px #00000055,0 2px 8px #00000033;opacity:0;transform:translateY(4px);transition:opacity .14s ease,transform .14s ease;pointer-events:none;font-family:var(--font-body)}",
+      "#oc-preview-panel[data-show='1']{opacity:1;transform:none;pointer-events:auto}",
+      "#oc-preview-panel .oc-pv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px;font-weight:600;color:var(--text-strong,var(--text))}",
+      "#oc-preview-panel .oc-pv-tag{font-size:10px;font-weight:500;color:var(--muted);padding:2px 6px;border-radius:99px;background:color-mix(in srgb,var(--text) 7%,transparent);white-space:nowrap}",
+      "#oc-preview-panel .oc-pv-note{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.45}",
+      ".oc-pv-splash{border-radius:10px;padding:18px 14px 16px;display:flex;flex-direction:column;align-items:center;gap:8px;border:1px solid #00000014}",
+      ".oc-pv-splash--dark{background:#111315;color:#f2f2f4;border-color:#ffffff12}",
+      ".oc-pv-splash--light{background:#f4f4f6;color:#18181b;border-color:#00000014}",
+      ".oc-pv-sp-avatar{width:54px;height:54px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,currentColor 8%,transparent);font-size:26px}",
+      ".oc-pv-sp-avatar img{width:100%;height:100%;object-fit:cover;display:block}",
+      ".oc-pv-sp-name{font-size:13px;font-weight:600}",
+      ".oc-pv-sp-bar{width:58%;height:4px;border-radius:99px;background:color-mix(in srgb,currentColor 16%,transparent);overflow:hidden}",
+      ".oc-pv-sp-bar i{display:block;width:64%;height:100%;border-radius:99px;background:currentColor;opacity:.8}",
+      ".oc-pv-win{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg)}",
+      ".oc-pv-win-bar{height:34px;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--bg-elevated,var(--card));border-bottom:1px solid var(--border)}",
+      ".oc-pv-win-bar--right{justify-content:flex-end}",
+      ".oc-pv-win-dots{display:flex;gap:5px}",
+      ".oc-pv-win-dots i{width:9px;height:9px;border-radius:50%;display:block}",
+      ".oc-pv-win-ctrl{display:inline-flex;align-items:center;justify-content:center;width:20px;height:16px;border-radius:3px;font-size:9px;line-height:1;color:var(--muted);background:color-mix(in srgb,var(--text) 6%,transparent)}",
+      ".oc-pv-win-body{padding:14px 12px;min-height:68px;display:flex;flex-direction:column;gap:6px}",
+      ".oc-pv-win-line{height:6px;border-radius:3px;background:color-mix(in srgb,var(--text) 10%,transparent)}",
+      ".oc-pv-theme{border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;border:1px solid;min-height:140px}",
+      ".oc-pv-theme-title{font-size:13px;font-weight:650}",
+      ".oc-pv-theme-line{font-size:11px;opacity:.72;line-height:1.45}",
+      ".oc-pv-theme-row{display:flex;gap:6px;margin-top:auto}",
+      ".oc-pv-theme-btn{font-size:11px;font-weight:600;padding:5px 10px;border-radius:7px;display:inline-block}",
+      ".oc-pv-theme-card{border-radius:7px;padding:6px 8px;font-size:10px;border:1px solid color-mix(in srgb,currentColor 12%,transparent)}",
+      ".oc-pv-pixel{height:150px;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--text) 5%,transparent);position:relative}",
+      ".oc-pv-pixel-frame{display:flex;align-items:center;justify-content:center;transform-origin:center}",
+      ".oc-pv-glowbox{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:10px;background:var(--bg);border:1px solid var(--border)}",
+      ".oc-pv-demo{display:flex;align-items:center;justify-content:space-between;gap:8px}",
+      ".oc-pv-lava{position:relative;height:140px;border-radius:10px;overflow:hidden;background:var(--bg);border:1px solid var(--border)}",
+      ".oc-pv-blob{position:absolute;width:74px;height:74px;border-radius:50%;background:color-mix(in srgb,var(--accent) 65%,transparent);filter:blur(18px);top:16px;left:20px}",
+      ".oc-pv-blob--b{width:56px;height:56px;top:62px;left:74px;background:color-mix(in srgb,var(--accent) 55%,transparent)}",
+      ".oc-pv-blob--c{width:48px;height:48px;top:10px;left:168px;background:color-mix(in srgb,var(--accent) 50%,transparent)}",
+      ".oc-pv-blob--a{animation:oc-pv-float-a 4.6s ease-in-out infinite alternate}",
+      ".oc-pv-blob--b{animation:oc-pv-float-b 5.4s ease-in-out infinite alternate}",
+      ".oc-pv-blob--c{animation:oc-pv-float-c 5s ease-in-out infinite alternate}",
+      "@keyframes oc-pv-float-a{from{transform:translate3d(0,0,0) scale(.92)}to{transform:translate3d(56px,70px,0) scale(1.15)}}",
+      "@keyframes oc-pv-float-b{from{transform:translate3d(0,0,0) scale(1.05)}to{transform:translate3d(66px,-48px,0) scale(.88)}}",
+      "@keyframes oc-pv-float-c{from{transform:translate3d(0,0,0) scale(.9)}to{transform:translate3d(-60px,58px,0) scale(1.2)}}",
+    ].join("\n");
+    (document.head || document.documentElement).appendChild(st);
+  }
+  var fxLavaObserver = null;
+  function ensureFxLavaLayer() {
+    var shell = document.querySelector(".shell");
+    if (!shell) return false;
+    var el = document.getElementById("oc-fx-lava");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "oc-fx-lava";
+      el.setAttribute("aria-hidden", "true");
+      for (var i = 1; i <= 5; i++) {
+        var b = document.createElement("span");
+        b.className = "oc-lava-blob oc-lava-blob--" + i;
+        el.appendChild(b);
+      }
+    }
+    if (el.parentNode !== shell) shell.insertBefore(el, shell.firstChild);
+    return true;
+  }
+  function watchFxLavaLayer() {
+    if (ensureFxLavaLayer() || fxLavaObserver) return;
+    try {
+      fxLavaObserver = new MutationObserver(function () {
+        if (ensureFxLavaLayer()) {
+          fxLavaObserver.disconnect();
+          fxLavaObserver = null;
+        }
+      });
+      fxLavaObserver.observe(document.body || document.documentElement, { childList: true, subtree: true });
+    } catch (e) {}
+  }
+  function applyFxPrefs() {
+    var rootEl = document.documentElement;
+    var p = fxPrefs();
+    rootEl.setAttribute("data-oc-fx-glow", p.glow ? "1" : "0");
+    rootEl.setAttribute("data-oc-fx-ambient", p.ambient ? "1" : "0");
+    rootEl.setAttribute("data-oc-fx-lava", p.lava ? "1" : "0");
+    rootEl.setAttribute("data-oc-fx-motion", p.motion ? "1" : "0");
+    rootEl.setAttribute("data-oc-fx-reduced", fxReducedMotion() ? "1" : "0");
+    ensureFxLavaLayer();
+    state.fx = fxSnapshot();
+  }
+  function buildFxSection() {
+    var section = document.createElement("section");
+    section.className = "settings-section";
+    section.id = "settings-evolution-fx";
+    var rows = [
+      ["glow", "set.fx.glow", "set.fx.glow.desc"],
+      ["ambient", "set.fx.ambient", "set.fx.ambient.desc"],
+      ["lava", "set.fx.lava", "set.fx.lava.desc"],
+      ["motion", "set.fx.motion", "set.fx.motion.desc"]
+    ];
+    var prefs = fxPrefs();
+    var html = '<div class="settings-section__header"><h2 class="settings-section__heading">' + usageEsc(tr("set.fx.head")) + '</h2></div>' +
+      '<p class="settings-section__desc">' + usageEsc(tr("set.fx.desc")) + '</p><div class="settings-group">';
+    for (var i = 0; i < rows.length; i++) {
+      var key = rows[i][0];
+      var on = !!prefs[key];
+      html += '<div class="settings-row settings-row--toggle" data-oc-preview="fx" data-oc-preview-arg="' + key + '">' +
+        '<div class="settings-row__text"><span class="settings-row__title">' + usageEsc(tr(rows[i][1])) + '</span>' +
+        '<span class="settings-row__desc">' + usageEsc(tr(rows[i][2])) + '</span></div>' +
+        '<div class="settings-row__control"><label class="settings-toggle"><input class="settings-toggle__input" type="checkbox" role="switch" aria-checked="' + (on ? "true" : "false") + '" aria-label="' + usageEsc(tr(rows[i][1])) + '" data-oc-fx-toggle="' + key + '"' + (on ? " checked" : "") + '><span class="settings-toggle__control" aria-hidden="true"></span></label></div></div>';
+    }
+    html += '</div><div class="settings-group"><div class="settings-row">' +
+      '<div class="settings-row__text"><span class="settings-row__title">' + usageEsc(tr("set.fx.reset")) + '</span>' +
+      '<span class="settings-row__desc">' + usageEsc(tr("set.fx.reset.desc")) + '</span></div>' +
+      '<div class="settings-row__control"><button type="button" class="btn btn--sm" data-oc-fx-reset>' + usageEsc(tr("set.fx.reset.btn")) + '</button></div></div></div>';
+    section.innerHTML = html;
+    section.addEventListener("click", function (event) {
+      var btn = event.target && event.target.closest ? event.target.closest("[data-oc-fx-reset]") : null;
+      if (!btn) return;
+      event.preventDefault();
+      try { localStorage.removeItem("oc.fx"); } catch (e) {}
+      fxPrefsCache = null;
+      applyFxPrefs();
+      syncFxSection();
+    });
+    section.addEventListener("change", function (event) {
+      var t = event.target;
+      if (!t || !t.matches || !t.matches("[data-oc-fx-toggle]")) return;
+      var name = t.getAttribute("data-oc-fx-toggle");
+      if (!name) return;
+      writeFxPref(name, !!t.checked);
+      applyFxPrefs();
+      syncFxSection();
+    });
+    return section;
+  }
+  function syncFxSection() {
+    var section = document.getElementById("settings-evolution-fx");
+    if (!section) return;
+    var prefs = fxPrefs();
+    var inputs = section.querySelectorAll("[data-oc-fx-toggle]");
+    for (var i = 0; i < inputs.length; i++) {
+      var k = inputs[i].getAttribute("data-oc-fx-toggle");
+      inputs[i].checked = !!prefs[k];
+      inputs[i].setAttribute("aria-checked", prefs[k] ? "true" : "false");
+    }
+  }
+  var ocSbHooked = false;
+  function setupScrollbarAutoHide() {
+    if (ocSbHooked) return;
+    ocSbHooked = true;
+    var root = document.documentElement;
+    root.setAttribute("data-oc-sb-hide", "1");
+    var shown = null, lock = null, raf = 0, pending = null;
+    function clear() { if (shown) { shown.removeAttribute("data-oc-sb-show"); shown = null; } }
+    function stripFor(el, x, y) {
+      var cs = getComputedStyle(el);
+      var rect = el.getBoundingClientRect();
+      if (y < rect.top || y > rect.bottom) return null;
+      var gw = el.offsetWidth - el.clientWidth;
+      if (gw <= 0) return null;
+      var both = false;
+      try { both = String(cs.scrollbarGutter || "").indexOf("both-edges") >= 0; } catch (e0) {}
+      var strip = both ? gw / 2 : gw;
+      strip = Math.min(Math.max(strip + 8, 14), 26);
+      if (x >= rect.right - strip - 2 && x <= rect.right + 2) return el;
+      return null;
+    }
+    function findStrip(x, y, target) {
+      var el = target && target.nodeType === 1 ? target : null;
+      while (el && el !== root) {
+        var cs = getComputedStyle(el);
+        if ((cs.overflowY === "auto" || cs.overflowY === "scroll") && el.scrollHeight > el.clientHeight + 1) {
+          return stripFor(el, x, y);
+        }
+        el = el.parentElement;
+      }
+      return null;
+    }
+    function update() {
+      if (lock) {
+        if (shown !== lock) { clear(); shown = lock; shown.setAttribute("data-oc-sb-show", "1"); }
+        return;
+      }
+      var hit = pending ? findStrip(pending.x, pending.y, pending.target) : null;
+      if (hit !== shown) { clear(); shown = hit; if (hit) hit.setAttribute("data-oc-sb-show", "1"); }
+    }
+    document.addEventListener("mousemove", function (e) {
+      pending = { x: e.clientX, y: e.clientY, target: e.target };
+      if (raf) return;
+      raf = requestAnimationFrame(function () { raf = 0; update(); });
+    }, { passive: true });
+    document.addEventListener("mousedown", function () { if (shown) lock = shown; }, true);
+    document.addEventListener("mouseup", function () { if (lock) { lock = null; pending = null; update(); } }, true);
+    document.addEventListener("mouseleave", function () { if (!lock) { clear(); pending = null; } });
+    window.addEventListener("blur", function () { if (!lock) { clear(); pending = null; } });
+  }
+  // ===== Hover preview panel for appearance settings =====
+  var ocPvState = { panel: null, key: "", target: null, showTimer: 0, hideTimer: 0 };
+  function ocPvEnsurePanel() {
+    if (ocPvState.panel) return ocPvState.panel;
+    var p = document.createElement("div");
+    p.id = "oc-preview-panel";
+    p.setAttribute("aria-hidden", "true");
+    p.addEventListener("mouseenter", function () { clearTimeout(ocPvState.hideTimer); });
+    p.addEventListener("mouseleave", function () {
+      if (!ocPvState.target) return;
+      clearTimeout(ocPvState.hideTimer);
+      ocPvState.hideTimer = setTimeout(function () { ocPvHide(); }, 140);
+    });
+    (document.body || document.documentElement).appendChild(p);
+    ocPvState.panel = p;
+    return p;
+  }
+  function ocPvHide() {
+    var p = ocPvState.panel;
+    if (!p) return;
+    p.removeAttribute("data-show");
+    ocPvState.key = "";
+    ocPvState.target = null;
+  }
+  function ocPvPalette(name) {
+    var mode = appThemeMode() || "dark";
+    if (name && name !== "auto" && OC_THEMES[name] && OC_THEMES[name][mode]) {
+      var t = OC_THEMES[name][mode];
+      return { bg: t.background, card: t.card, fg: t.foreground, muted: t["muted-foreground"], primary: t.primary, primaryFg: t["primary-foreground"], secondary: t.secondary, border: t.border };
+    }
+    var cs = getComputedStyle(document.documentElement);
+    function v(k, f) { var x = cs.getPropertyValue(k).trim(); return x || f; }
+    return { bg: v("--bg", "#111"), card: v("--card", "#1a1a1a"), fg: v("--text", "#eee"), muted: v("--muted", "#999"), primary: v("--primary", "#888"), primaryFg: v("--primary-foreground", "#fff"), secondary: v("--secondary", "#222"), border: v("--border", "#333") };
+  }
+  function ocPvSplashHtml(opt) {
+    var prefs = readSplashPrefs();
+    var theme = (opt === "dark" || opt === "light") ? opt : resolvedSplashTheme(prefs.theme);
+    var agent = readLastAgent();
+    var av = agent.avatar && /^(data:|https?:|blob:)/i.test(agent.avatar) ? '<img src="' + usageEsc(agent.avatar) + '" alt="">' : "🐑";
+    var name = agent.name || "简 (Jane)";
+    return '<div class="oc-pv-splash oc-pv-splash--' + theme + '"><div class="oc-pv-sp-avatar">' + av + '</div><div class="oc-pv-sp-name">' + usageEsc(name) + '</div><div class="oc-pv-sp-bar"><i></i></div></div>';
+  }
+  function ocPvWindowHtml(opt) {
+    var layout = (opt === "windows" || opt === "mac") ? opt : resolveWindowLayout().layout;
+    var bar;
+    if (layout === "mac") {
+      bar = '<div class="oc-pv-win-bar"><span class="oc-pv-win-dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></span><span style="font-size:11px;color:var(--muted)">OpenClaw Evolution</span></div>';
+    } else {
+      bar = '<div class="oc-pv-win-bar oc-pv-win-bar--right"><span class="oc-pv-win-ctrl">–</span><span class="oc-pv-win-ctrl">□</span><span class="oc-pv-win-ctrl">×</span></div>';
+    }
+    return '<div class="oc-pv-win">' + bar + '<div class="oc-pv-win-body"><span class="oc-pv-win-line" style="width:55%"></span><span class="oc-pv-win-line" style="width:82%"></span><span class="oc-pv-win-line" style="width:68%"></span></div></div>' +
+      '<div class="oc-pv-note">' + usageEsc(tr("pv.window.note")) + '</div>';
+  }
+  function ocPvThemeHtml(opt) {
+    var p = ocPvPalette(opt);
+    var label = opt === "auto" ? tr("set.theme.auto") : opt;
+    return '<div class="oc-pv-theme" style="background:' + p.bg + ';color:' + p.fg + ';border-color:' + p.border + '">' +
+      '<div class="oc-pv-theme-title">' + usageEsc(label) + '</div>' +
+      '<div class="oc-pv-theme-line">' + usageEsc(tr("pv.theme.greet")) + '</div>' +
+      '<div class="oc-pv-theme-card" style="background:' + p.card + ';color:' + p.fg + ';border-color:' + p.border + '">' + usageEsc(tr("pv.theme.card")) + '</div>' +
+      '<div class="oc-pv-theme-row"><span class="oc-pv-theme-btn" style="background:' + p.primary + ';color:' + p.primaryFg + '">' + usageEsc(tr("pv.theme.send")) + '</span>' +
+      '<span class="oc-pv-theme-btn" style="background:' + p.secondary + ';color:' + p.fg + '">' + usageEsc(tr("pv.theme.cancel")) + '</span></div></div>';
+  }
+  function ocPvFxHtml(key) {
+    if (key === "glow") {
+      return '<div class="oc-pv-glowbox">' +
+        '<div class="oc-pv-demo"><span class="oc-pv-tag">' + usageEsc(tr("set.fx.glow")) + '</span>' +
+        '<label class="settings-toggle"><input class="settings-toggle__input" type="checkbox" checked aria-label="demo"><span class="settings-toggle__control"></span></label></div>' +
+        '<div role="radiogroup" class="settings-segmented"><button type="button" class="settings-segmented__btn">' + usageEsc(tr("set.splash.auto")) + '</button><button type="button" class="settings-segmented__btn settings-segmented__btn--active">Windows</button><button type="button" class="settings-segmented__btn">macOS</button></div>' +
+        '<div class="oc-pv-note">' + usageEsc(tr("pv.glow.note")) + '</div></div>';
+    }
+    if (key === "ambient" || key === "lava") {
+      var still = key === "lava" ? "" : ' style="animation:none"';
+      return '<div class="oc-pv-lava"><span class="oc-pv-blob oc-pv-blob--a"' + still + '></span><span class="oc-pv-blob oc-pv-blob--b"' + still + '></span><span class="oc-pv-blob oc-pv-blob--c"' + still + '></span></div>' +
+        '<div class="oc-pv-note">' + usageEsc(tr(key === "lava" ? "set.fx.lava.desc" : "set.fx.ambient.desc")) + '</div>';
+    }
+    return '<div class="oc-pv-glowbox"><div class="oc-pv-demo"><label class="settings-toggle"><input class="settings-toggle__input" type="checkbox" checked aria-label="demo"><span class="settings-toggle__control"></span></label>' +
+      '<button type="button" class="btn btn--sm">' + usageEsc(tr("pv.motion.btn")) + '</button></div>' +
+      '<div class="oc-pv-note">' + usageEsc(tr("pv.motion.note")) + '</div></div>';
+  }
+  function ocPvPixelHtml(key) {
+    var fcol = (typeof FISHER_COLOR === "string" && FISHER_STRIPS[FISHER_COLOR]) ? FISHER_COLOR : "blue";
+    var fsrc = FISHER_STRIPS[fcol];
+    function img(src, w, h) {
+      return '<img alt="" src="' + src + '" style="width:' + w + 'px;height:' + h + 'px;display:block;image-rendering:pixelated">';
+    }
+    var inner = "", sc = 4;
+    if (key === "fisher" || key === "always") {
+      inner = '<div style="width:20px;height:19px;background:url(\'' + fsrc + '\') 0 0/1200% 100% no-repeat;image-rendering:pixelated"></div>';
+      sc = 5;
+    } else if (key === "tank") {
+      inner = img(TANK_ART.tank_white, 64, 16);
+    } else if (key === "cook") {
+      inner = img(TANK_ART.cook, 22, 16);
+    } else if (key === "palm") {
+      inner = img(TANK_ART.palm, 36, 34);
+      sc = 3;
+    } else if (key === "critters") {
+      inner = '<div style="display:flex;gap:4px;align-items:center">' + img(TANK_ART.pet.crab, 15, 7) + img(TANK_ART.pet.lobster, 15, 8) + img(TANK_ART.pet.shrimp, 9, 5) + '</div>';
+    }
+    return '<div class="oc-pv-pixel"><div class="oc-pv-pixel-frame" style="transform:scale(' + sc + ')">' + inner + '</div></div>';
+  }
+  function ocPvOptionLabel(kind, arg) {
+    if (kind === "splash") return arg === "dark" ? tr("set.splash.dark") : arg === "light" ? tr("set.splash.light") : tr("set.splash.auto");
+    if (kind === "window") return arg === "windows" ? "Windows" : arg === "mac" ? "macOS" : tr("set.win.auto");
+    if (kind === "theme") return arg === "auto" ? tr("set.theme.auto") : arg;
+    if (kind === "pixel") return tr("set.pixel." + arg);
+    if (kind === "fx") return tr("set.fx." + arg);
+    return "";
+  }
+  function ocPvRender(kind, arg) {
+    var title = tr(kind === "splash" ? "set.splash.head" : kind === "window" ? "set.win.head" : kind === "theme" ? "set.theme.head" : kind === "pixel" ? "set.pixel.head" : "set.fx.head");
+    var tag = ocPvOptionLabel(kind, arg);
+    var body = kind === "splash" ? ocPvSplashHtml(arg) : kind === "window" ? ocPvWindowHtml(arg) : kind === "theme" ? ocPvThemeHtml(arg) : kind === "pixel" ? ocPvPixelHtml(arg) : ocPvFxHtml(arg);
+    var panel = ocPvEnsurePanel();
+    panel.innerHTML = '<div class="oc-pv-head"><span>' + usageEsc(title) + '</span>' + (tag ? '<span class="oc-pv-tag">' + usageEsc(tag) + '</span>' : '') + '</div>' + body;
+    panel.setAttribute("data-show", "1");
+  }
+  function ocPvPosition(anchor) {
+    var p = ocPvState.panel;
+    if (!p) return;
+    var pw = p.offsetWidth || 300, ph = p.offsetHeight || 220;
+    var sec = anchor && anchor.closest ? anchor.closest(".settings-section") : null;
+    var r = (sec || anchor || { getBoundingClientRect: function () { return { left: 16, top: 16 }; } }).getBoundingClientRect();
+    var x = r.left - pw;
+    if (x < 8) x = 8;
+    var y = r.top + 6;
+    if (y + ph > window.innerHeight - 8) y = window.innerHeight - ph - 8;
+    if (y < 8) y = 8;
+    p.style.left = Math.round(x) + "px";
+    p.style.top = Math.round(y) + "px";
+  }
+
+
+  function ocPvFind(el) {
+    while (el && el !== document.body && el !== document.documentElement) {
+      if (el.getAttribute && el.getAttribute("data-oc-preview")) return el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+  function ocPvShowFor(el) {
+    var kind = el.getAttribute("data-oc-preview") || "";
+    var arg = el.getAttribute("data-oc-preview-arg") || "";
+    if (!kind) return;
+    var key = kind + "|" + arg;
+    var panel = ocPvEnsurePanel();
+    ocPvState.target = el;
+    if (ocPvState.key !== key || panel.getAttribute("data-show") !== "1") {
+      ocPvState.key = key;
+      ocPvRender(kind, arg);
+    }
+    panel.setAttribute("data-show", "1");
+    ocPvPosition(el);
+  }
+  function setupAppearancePreview() {
+    if (window.__ocPreviewInit) return;
+    window.__ocPreviewInit = true;
+    document.addEventListener("mouseover", function (e) {
+      var el = ocPvFind(e.target);
+      if (!el) return;
+      var panel = ocPvState.panel;
+      if (panel && panel.contains(e.target)) return;
+      clearTimeout(ocPvState.hideTimer);
+      var key = (el.getAttribute("data-oc-preview") || "") + "|" + (el.getAttribute("data-oc-preview-arg") || "");
+      if (panel && panel.getAttribute("data-show") === "1" && ocPvState.key === key) return;
+      clearTimeout(ocPvState.showTimer);
+      ocPvState.showTimer = setTimeout(function () { ocPvShowFor(el); }, 55);
+    });
+    document.addEventListener("mouseout", function (e) {
+      var el = ocPvFind(e.target);
+      if (!el) return;
+      var to = e.relatedTarget;
+      if (to && (el.contains(to) || (ocPvState.panel && ocPvState.panel.contains(to)))) return;
+      clearTimeout(ocPvState.showTimer);
+      clearTimeout(ocPvState.hideTimer);
+      ocPvState.hideTimer = setTimeout(function () { ocPvHide(); }, 160);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") ocPvHide();
+    });
+    window.addEventListener("scroll", function () {
+      if (ocPvState.panel && ocPvState.panel.getAttribute("data-show") === "1" && ocPvState.target) ocPvPosition(ocPvState.target);
+    }, true);
+    window.addEventListener("resize", function () {
+      if (ocPvState.panel && ocPvState.panel.getAttribute("data-show") === "1" && ocPvState.target) ocPvPosition(ocPvState.target);
+    });
+    try {
+      if (HOST_OFFSCREEN && new URLSearchParams(location.search).get("ocPvCheck") === "1") {
+        setTimeout(function () {
+          try { var nav = document.querySelector("[data-oc-evolution-nav]"); if (nav && !document.getElementById("oc-evolution-page")) nav.click(); } catch (e0) {}
+          setTimeout(function () {
+            try {
+              var probes = [["theme","codex"],["fx","lava"],["fx","glow"],["fx","motion"],["pixel","fisher"],["window","mac"],["splash","light"]];
+              var res = [];
+              for (var i = 0; i < probes.length; i++) {
+                var el = document.querySelector('[data-oc-preview="' + probes[i][0] + '"][data-oc-preview-arg="' + probes[i][1] + '"]');
+                if (!el) { res.push({ k: probes[i].join(":"), missing: true }); continue; }
+                ocPvShowFor(el);
+                var panel = document.getElementById("oc-preview-panel");
+                res.push({ k: probes[i].join(":"), shown: !!(panel && panel.getAttribute("data-show") === "1"), len: panel ? panel.innerHTML.length : 0, text: panel ? panel.textContent.slice(0, 36) : "", svg: panel ? panel.querySelectorAll("svg").length : 0, blobs: panel ? panel.querySelectorAll(".oc-pv-blob").length : 0, img: panel ? panel.querySelectorAll("img").length : 0, pixelFrame: !!(panel && panel.querySelector(".oc-pv-pixel-frame")) });
+              }
+              state.previewCheck = res;
+            } catch (e) { state.previewCheck = { error: String(e) }; }
+          }, 900);
+        }, 3000);
+      }
+    } catch (e) {}
+  }
+  function setupFxSetting() {
+    setupScrollbarAutoHide();
+    ensureFxStyle();
+    applyFxPrefs();
+    watchFxLavaLayer();
+    try {
+      var mq = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+      if (mq && mq.addEventListener) mq.addEventListener("change", function () { applyFxPrefs(); });
+      else if (mq && mq.addListener) mq.addListener(function () { applyFxPrefs(); });
+    } catch (e) {}
+    try {
+      var qs = new URLSearchParams(location.search);
+      if (HOST_OFFSCREEN && qs.get("ocFxCheck") === "1") sessionStorage.setItem("oc.fxCheck", "1");
+    } catch (e) {}
+  }
   function buildPixelSection() {
     var section = document.createElement("section");
     section.className = "settings-section";
@@ -6191,7 +6843,7 @@
     for (var i = 0; i < rows.length; i++) {
       var key = rows[i][0];
       var on = !!prefs[key];
-      html += '<div class="settings-row settings-row--toggle">' +
+      html += '<div class="settings-row settings-row--toggle" data-oc-preview="pixel" data-oc-preview-arg="' + key + '">' +
         '<div class="settings-row__text"><span class="settings-row__title">' + usageEsc(tr(rows[i][1])) + '</span>' +
         '<span class="settings-row__desc">' + usageEsc(tr(rows[i][2])) + '</span></div>' +
         '<div class="settings-row__control"><label class="settings-toggle"><input class="settings-toggle__input" type="checkbox" role="switch" aria-checked="' + (on ? "true" : "false") + '" aria-label="' + usageEsc(tr(rows[i][1])) + '" data-oc-pixel-toggle="' + key + '"' + (on ? " checked" : "") + '><span class="settings-toggle__control" aria-hidden="true"></span></label></div></div>';
@@ -7269,11 +7921,13 @@
 
   function boot() {
     ensureCrispOverlayStyle();
+    ensureFxStyle();
     ensureThemeBubbleStyle();
     setupWindowChrome();
     ensureThemeCodeStyle();
     ensureThemeSelectionStyle();
     applyOcTheme();
+    applyFxPrefs();
     setupOcThemeSetting();
     setupWindowLayoutSetting();
     setupCloseBehaviorSetting();
@@ -7434,6 +8088,8 @@
     } catch (e) {}
     setupGreetingSetting();
     setupPixelSetting();
+    setupFxSetting();
+    setupAppearancePreview();
     setupLastAgentMemo();
     [1600, 3000, 5000].forEach(function (ms) { setTimeout(restoreLastAgent, ms); });
     setupUsageCard();

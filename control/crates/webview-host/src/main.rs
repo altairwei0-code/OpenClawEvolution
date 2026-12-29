@@ -2575,6 +2575,10 @@ mod windows_host {
                 if env_flag("OC_EVOLUTION_PIXEL_DEFAULTS", false) { "true" } else { "false" },
             )
             .replace(
+                "__OC_EVOLUTION_FX_DEFAULTS__",
+                if env_flag("OC_EVOLUTION_FX_DEFAULTS", false) { "true" } else { "false" },
+            )
+            .replace(
                 "__OC_EVOLUTION_TEST_PIXEL_PICK__",
                 if env_flag("OC_EVOLUTION_TEST_PIXEL_PICK", false) { "true" } else { "false" },
             )

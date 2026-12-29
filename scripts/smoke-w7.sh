@@ -41,7 +41,7 @@ run_case() {
 
 run_case new "$BASE_URL/new?ocPixelDefaults=1" "" ""
 run_case menu "$BASE_URL/new?ocPixelMenuCheck=1&ocPixelDefaults=1" "" ""
-run_case settings "$BASE_URL/settings/appearance?ocPixelCheck=1&ocPixelDefaults=1" "" ""
+run_case settings "$BASE_URL/settings/appearance?ocPixelCheck=1&ocPixelDefaults=1&ocFxCheck=1" "OC_EVOLUTION_FX_DEFAULTS" "1"
 run_case chat "$BASE_URL${CHAT_PATH}" "OC_EVOLUTION_PIXEL_ALWAYS;OC_EVOLUTION_PIXEL_DEFAULTS" "1;1"
 run_case pick "$BASE_URL${CHAT_PATH}" "OC_EVOLUTION_PIXEL_ALWAYS;OC_EVOLUTION_PIXEL_DEFAULTS;OC_EVOLUTION_TEST_PIXEL_PICK" "1;1;1"
 run_case palmoff "$BASE_URL/new?ocPixelDefaults=1" "OC_EVOLUTION_PALM" "0"
@@ -109,6 +109,17 @@ if s:
     need((tc.get('restored') or {}).get('tank') is True and tc.get('storedAfter') == tc.get('baseline'), 'settings: toggle restore=' + str(tc))
     rc2 = sc.get('pixelResetCheck') or {}
     need(rc2.get('button') is True and rc2.get('stored') is None and (rc2.get('prefs') or {}).get('cook') is True, 'settings: reset=' + str(rc2))
+    need(sc.get('fxSection') is True, 'settings: fxSection missing')
+    need(sc.get('fxRows') == 4, 'settings: fxRows=' + str(sc.get('fxRows')))
+    fx = sc.get('fx') or {}
+    need((fx.get('prefs') or {}).get('glow') is True and (fx.get('attrs') or {}).get('glow') == '1' and fx.get('style') is True, 'settings: fx snapshot=' + str(fx))
+    ftc = sc.get('fxToggleCheck') or {}
+    need(('"glow":false' in (ftc.get('offStored') or '')) and (ftc.get('offPrefs') or {}).get('glow') is False and ftc.get('offAttr') == '0', 'settings: fx toggle=' + str(ftc))
+    need((ftc.get('restored') or {}).get('glow') is True and ftc.get('storedAfter') == ftc.get('baseline'), 'settings: fx toggle restore=' + str(ftc))
+    frc = sc.get('fxResetCheck') or {}
+    need(frc.get('button') is True and frc.get('stored') is None and (frc.get('prefs') or {}).get('ambient') is True and frc.get('ambientAttr') == '1', 'settings: fx reset=' + str(frc))
+    fc = sc.get('fxComputed') or {}
+    need(fc.get('shellIsolation') is True and fc.get('lavaLayer') is True and float(fc.get('lavaOpacity') or 0) > 0 and fc.get('lavaAnim') is True and fc.get('toggleShadow') is True and fc.get('btnTransformTransition') is True, 'settings: fx computed=' + str(fc))
     need_anchors(pg, 'settings')
 
 c = load('chat')

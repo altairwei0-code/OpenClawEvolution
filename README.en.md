@@ -49,6 +49,7 @@ Key points:
 
 - Window behaviour / splash / notifications / usage & quotas (OpenCode Go, subscription accounts, JSON import) / language / home greeting (name, birthday, holidays).
 - Pixel companions: fisher / fish tank / cooking table / palm island / tank critters / always-show toggle, plus reset-to-defaults.
+- Glow & motion: accent glow (composer focus halo, button / selected item / switch glow), ambient light (lava-lamp style blurred theme-colored blobs behind the page), animated background (the blobs drift, merge and separate) and micro-interactions (button hover lift / press squish, toggle spring, sidebar slide), with reset-to-defaults; honors the system reduced-motion preference.
 - Built-in themes: codex (ink monochrome), claude (warm paper clay), antigravity (sky blue), or follow OpenClaw — hot-switched without gateway theme files.
 - App updates: check, update data pack, update client and restart, access token.
 
@@ -67,7 +68,7 @@ Key points:
 
 **Built-in self checks (offscreen)**
 
-`--offscreen --summary <json> [--capture <png>]`; overlay hooks `?ocPixelCheck=1`, `?ocPixelMenuCheck=1`, `?ocPixelTrackCheck=1`, `?ocThemeCheck=1`, `?ocUpdateCheck=1`; `scripts/smoke-w7.sh` runs 8 regression checks.
+`--offscreen --summary <json> [--capture <png>]`; overlay hooks `?ocPixelCheck=1`, `?ocFxCheck=1`, `?ocPixelMenuCheck=1`, `?ocPixelTrackCheck=1`, `?ocThemeCheck=1`, `?ocUpdateCheck=1`; `scripts/smoke-w7.sh` runs 8 regression checks.
 
 ## Repository layout
 
@@ -133,6 +134,7 @@ Common environment variables (all optional):
 | `OC_EVOLUTION_ICON_FOLLOW=0` | Taskbar/tray/shortcut icon follows the current agent avatar (on by default: startup reads the last cached local agent avatar; the OpenClaw logo is only the first-launch fallback before any avatar is cached) |
 | `OC_EVOLUTION_FISHER` / `OC_EVOLUTION_TANK` / `OC_EVOLUTION_COOK` / `OC_EVOLUTION_PALM` / `OC_EVOLUTION_TANK_CRITTERS` / `OC_EVOLUTION_PIXEL_ALWAYS` | Pixel scene toggles (also in settings, stored in localStorage) |
 | `OC_EVOLUTION_PIXEL_DEFAULTS=1` | Ignore saved pixel prefs and use env/host defaults only (offscreen regression) |
+| `OC_EVOLUTION_FX_DEFAULTS=1` | Ignore saved glow/motion prefs and use defaults only (offscreen regression) |
 
 ## In-app updates
 

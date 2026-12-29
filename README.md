@@ -49,6 +49,7 @@ flowchart TB
 
 - 窗口行为 / 启动页 / 桌面通知 / 用量与额度（OpenCode Go、订阅账号、导入 JSON）/ 界面语言 / 主页问候（称呼、生日、节日）。
 - 像素小伙伴：渔夫 / 鱼缸 / 烹饪桌 / 椰树小岛 / 缸底小生物 / 始终显示桌宠 六开关 + 恢复默认。
+- 光效与动效：主题光效（输入框聚焦光晕、按钮 / 选中项 / 开关 accent 发光）、环境光晕（主背景的熔岩灯式主题色模糊光球）、动态背景（光球缓慢漂移 / 聚散）、微交互动画（按钮悬停上浮 / 按下回缩、开关回弹、侧栏滑动）四开关 + 恢复默认；遵循系统「减少动态效果」。
 - 内置主题：codex（墨白极简）/ claude（暖纸陶土）/ antigravity（天穹蓝）/ 跟随 OpenClaw，热切换，无需网关主题文件。
 - 应用更新：检查更新、更新数据包、更新客户端并重启、访问令牌。
 
@@ -67,7 +68,7 @@ flowchart TB
 
 **内建自检（离屏测试用）**
 
-`--offscreen --summary <json> [--capture <png>]`；overlay 提供 `?ocPixelCheck=1`、`?ocPixelMenuCheck=1`、`?ocPixelTrackCheck=1`、`?ocThemeCheck=1`、`?ocUpdateCheck=1` 等钩子，`scripts/smoke-w7.sh` 串起 8 项回归。
+`--offscreen --summary <json> [--capture <png>]`；overlay 提供 `?ocPixelCheck=1`、`?ocFxCheck=1`、`?ocPixelMenuCheck=1`、`?ocPixelTrackCheck=1`、`?ocThemeCheck=1`、`?ocUpdateCheck=1` 等钩子，`scripts/smoke-w7.sh` 串起 8 项回归。
 
 ## 仓库结构
 
@@ -133,6 +134,7 @@ CI（`.github/workflows/ci.yml`）在每次 push/PR 时运行：`node --check`�
 | `OC_EVOLUTION_ICON_FOLLOW=0` | 任务栏/托盘/快捷方式图标跟随当前智能体头像（默认开：启动即读上次缓存的本机智能体头像；OpenClaw 标志只在首次启动、尚无头像缓存时作默认） |
 | `OC_EVOLUTION_FISHER` / `OC_EVOLUTION_TANK` / `OC_EVOLUTION_COOK` / `OC_EVOLUTION_PALM` / `OC_EVOLUTION_TANK_CRITTERS` / `OC_EVOLUTION_PIXEL_ALWAYS` | 像素场景开关（设置页也可改，存 localStorage） |
 | `OC_EVOLUTION_PIXEL_DEFAULTS=1` | 忽略本机保存的像素偏好，只用环境/宿主默认（离屏回归用） |
+| `OC_EVOLUTION_FX_DEFAULTS=1` | 忽略本机保存的光效/动效偏好，只用默认（离屏回归用） |
 
 ## 应用内更新
 
