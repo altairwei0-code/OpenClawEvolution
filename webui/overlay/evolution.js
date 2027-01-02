@@ -5246,8 +5246,12 @@
     var gridStart = usageMonday(start);
     var days = end - gridStart + 1;
     var cols = Math.ceil(days / 7);
-    var CELL = 8, PITCH = 11, GUT_L = 30, GUT_T = 16, H = 92;
-    var vbW = GUT_L + cols * PITCH;
+    var CELL = 8, PITCH = 11, GUT_L = 30, GUT_T = 19, H = 96;
+    // Right gutter: the last month label starts at its month's column and can
+    // reach past the final grid column (e.g. "1月"/"12月" at the far right);
+    // without padding the viewBox clips that label.
+    var PAD_R = 20;
+    var vbW = GUT_L + cols * PITCH + PAD_R;
     var max = 1;
     for (var k in by) if (by[k] > max) max = by[k];
     function level(v) { if (!v) return 0; var r = v / max; return r < 0.2 ? 1 : r < 0.42 ? 2 : r < 0.66 ? 3 : 4; }
@@ -5260,7 +5264,7 @@
       if (mn > end) break;
       if (mn >= start) {
         var col = Math.floor((mn - gridStart) / 7);
-        out += '<text class="oc-uc-mo" x="' + (GUT_L + col * PITCH) + '" y="10">' + usageMonths()[cur.getUTCMonth()] + "</text>";
+        out += '<text class="oc-uc-mo" x="' + (GUT_L + col * PITCH) + '" y="14">' + usageMonths()[cur.getUTCMonth()] + "</text>";
       }
       cur = new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 1, 1));
     }
@@ -5695,6 +5699,28 @@
             plotH: p ? Math.round(p.getBoundingClientRect().height) : 0,
             barH: bc ? Math.round(bc.getBoundingClientRect().height) : 0,
             plotOverflow: p ? p.scrollHeight > p.clientHeight + 1 : false
+          };
+        } catch (e) { return null; }
+      })(),
+      monthFit: (function () {
+        try {
+          var svgEl = hostForProbe().querySelector("svg.oc-uc-svg");
+          if (!svgEl) return { count: 0 };
+          var vb = svgEl.viewBox.baseVal;
+          var texts = svgEl.querySelectorAll("text.oc-uc-mo");
+          var maxR = 0, minT = 999;
+          for (var i = 0; i < texts.length; i++) {
+            var b = texts[i].getBBox();
+            if (b.x + b.width > maxR) maxR = b.x + b.width;
+            if (b.y < minT) minT = b.y;
+          }
+          return {
+            count: texts.length,
+            maxRight: Math.round(maxR * 10) / 10,
+            vbW: Math.round(vb.width),
+            vbH: Math.round(vb.height),
+            minTop: Math.round(minT * 10) / 10,
+            clipped: texts.length > 0 && (maxR > vb.width - 0.5 || minT < -0.5)
           };
         } catch (e) { return null; }
       })(),

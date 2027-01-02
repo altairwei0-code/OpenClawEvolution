@@ -83,6 +83,9 @@ if n:
     need(px.get('host') == 'new', 'new: host=' + str(px.get('host')))
     need(all((px.get('mounted') or {}).values()), 'new: mounted=' + str(px.get('mounted')))
     need((px.get('z') or {}).get('fisher') == '2147482000', 'new: fisher z=' + str((px.get('z') or {}).get('fisher')))
+    mf = ((pg.get('usage') or {}).get('monthFit') or {})
+    if mf.get('count'):
+        need(mf.get('clipped') is False, 'new: usage month labels clipped ' + str(mf))
     need_anchors(pg, 'new')
 
 m = load('menu')
